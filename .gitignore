@@ -6,4 +6,4 @@ data/
 *.mp3
 .env
 models/
-
+.venv/

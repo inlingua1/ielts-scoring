@@ -1,4 +1,3 @@
-@"
 # Project: IELTS scoring model (MVP)
 
 ## Goal
@@ -28,7 +27,7 @@ Targets: same essay -> same bands on repeat runs; share within half a band of th
 - I have a tech background but am new to ML. Explain changes simply and briefly.
 - Ask before installing new packages or changing the folder structure.
 - Python scripts go in src/writing, src/speaking or src/shared; results go in results/.
-"@ | Set-Content CLAUDE.md
+
 ## Where to find context
 - docs/project-brief.md: the product, decisions made, open questions and the MVP scoring plan. Read it at the start of new work.
 - docs/build-phases.md: the seven build phases, their tasks, tests and gates.
