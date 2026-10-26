@@ -1,0 +1,9 @@
+data/
+*.csv
+*.xlsx
+*.jsonl
+*.wav
+*.mp3
+.env
+models/
+
