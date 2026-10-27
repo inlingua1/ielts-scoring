@@ -1,0 +1,110 @@
+{
+  "settings": {
+    "phase": "2 baseline (rubric only, no examples), open model on Colab",
+    "date": "2026-10-27T06:54:52",
+    "model": "Qwen/Qwen2.5-7B-Instruct",
+    "model_revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+    "dtype": "4-bit NF4 (bitsandbytes, double quant), compute float16",
+    "decoding": "greedy (do_sample=False), i.e. temperature 0",
+    "answer_prefix": "{\"TR_TA\": ",
+    "stop_at": "}",
+    "max_new_tokens": 256,
+    "runs": 2,
+    "split": "train",
+    "n_essays": 12,
+    "prompt_sha256": {
+      "T1_ACADEMIC": "72b45c65a896",
+      "T1_GT": "b70cdd9217ef",
+      "T2": "573c05a593bc"
+    },
+    "gpus": [
+      "Tesla T4"
+    ],
+    "torch": "2.11.0+cu130",
+    "transformers": "5.20.2",
+    "bitsandbytes": "0.50.2"
+  },
+  "scorecard": {
+    "n_essays": 12,
+    "n_failed": 0,
+    "n_runs": 2,
+    "consistency": 1.0,
+    "consistency_per_criterion": {
+      "TR_TA": 1.0,
+      "CC": 1.0,
+      "LR": 1.0,
+      "GRA": 1.0
+    },
+    "runs": [
+      {
+        "within_half_band": 0.8333333333333334,
+        "exact_match": 0.25,
+        "qwk": 0.4545454545454545,
+        "average_bias": 0.16666666666666666,
+        "per_band": {
+          "5.0": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": 0.0
+          },
+          "5.5": {
+            "n": 2,
+            "within_half_band": 0.5,
+            "average_bias": 0.5
+          },
+          "6.0": {
+            "n": 4,
+            "within_half_band": 0.75,
+            "average_bias": 0.75
+          },
+          "6.5": {
+            "n": 2,
+            "within_half_band": 1.0,
+            "average_bias": -0.25
+          },
+          "7.0": {
+            "n": 3,
+            "within_half_band": 1.0,
+            "average_bias": -0.5
+          }
+        },
+        "per_criterion": "not available: no criterion labels yet"
+      },
+      {
+        "within_half_band": 0.8333333333333334,
+        "exact_match": 0.25,
+        "qwk": 0.4545454545454545,
+        "average_bias": 0.16666666666666666,
+        "per_band": {
+          "5.0": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": 0.0
+          },
+          "5.5": {
+            "n": 2,
+            "within_half_band": 0.5,
+            "average_bias": 0.5
+          },
+          "6.0": {
+            "n": 4,
+            "within_half_band": 0.75,
+            "average_bias": 0.75
+          },
+          "6.5": {
+            "n": 2,
+            "within_half_band": 1.0,
+            "average_bias": -0.25
+          },
+          "7.0": {
+            "n": 3,
+            "within_half_band": 1.0,
+            "average_bias": -0.5
+          }
+        },
+        "per_criterion": "not available: no criterion labels yet"
+      }
+    ]
+  },
+  "source_file": "open_model_results_20261027-0654.jsonl"
+}
