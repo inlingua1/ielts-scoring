@@ -44,8 +44,9 @@ OCR_PATTERNS = [
     (re.compile(r"\bIh[a-z]+\b"), "'Ih' at word start (often 'Th')"),
     (re.compile(r"\btg\b"), "'tg' (often 'to')"),
     (re.compile(r"[•|¦]"), "stray symbol"),
-    (re.compile(r"\b\w*ii\w*\b(?<!skiing)"), "'ii' may be 'll' (e.g. faiiing = falling)"),
-    (re.compile(r"\b\w+rn\b(?<!return)(?<!modern)(?<!concern)(?<!learn)(?<!turn)(?<!born)(?<!pattern)(?<!western)(?<!eastern)(?<!northern)(?<!southern)(?<!govern)(?<!earn)(?<!burn)(?<!worn)(?<!torn)(?<!morn)(?<!barn)(?<!yarn)"),
+    # (?i:...) makes the exception words ignore capitals (e.g. "Modern" at the start of a name).
+    (re.compile(r"\b\w*ii\w*\b(?i:(?<!skiing))"), "'ii' may be 'll' (e.g. faiiing = falling)"),
+    (re.compile(r"\b\w+rn\b(?i:(?<!return)(?<!modern)(?<!concern)(?<!learn)(?<!turn)(?<!born)(?<!pattern)(?<!western)(?<!eastern)(?<!northern)(?<!southern)(?<!govern)(?<!earn)(?<!burn)(?<!worn)(?<!torn)(?<!morn)(?<!barn)(?<!yarn))"),
      "'rn' may be 'm' (e.g. Farrn = Farm)"),
 ]
 
@@ -273,7 +274,9 @@ def main():
     out = clean / "essays_cambridge.xlsx"
     write_xlsx(df, out)
 
-    print(f"\nSaved {len(df)} essays to {out}\n")
+    n_cand = (df.script_type == "CANDIDATE").sum()
+    n_model = (df.script_type == "MODEL_ANSWER").sum()
+    print(f"\nSaved {len(df)} rows ({n_cand} candidate, {n_model} model answers) to {out}\n")
     print("Essays per task type and band:")
     print(pd.crosstab(df.task_type, df.overall_band, margins=True, margins_name="total").to_string())
     print(f"\nEssays with OCR flags to check: {(df.ocr_flags != '').sum()}")
