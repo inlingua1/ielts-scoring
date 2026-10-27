@@ -24,6 +24,9 @@
 - Parser now recognises examiner model answers ("This model has been prepared by an examiner" / "Here are comments from another examiner:").
 - Rules agreed: crossed-out words are left out of the essay; examiner example overviews written as "for example: ..." stay in the comment; chart figures without labels are read from the axis and marked approximate.
 
+- Phase 2 pilot scorer written (src/writing/baseline_scorer.py, shared scorecard and split in src/shared/). Not run yet: needs ANTHROPIC_API_KEY in .env. The API no longer accepts temperature, so consistency relies on a fixed model and effort level, measured over 2 runs.
+- Prototype v9 published (same link). Changes: (1) Writing scores the learner's own answer with live AI on the four criteria, in the v8 feedback layout; (2) the unchanged sample answer keeps its pre-written feedback; (3) 20 words or fewer = Band 1 without AI; (4) quotes and corrections are checked against the learner's text before they show; (5) "Score it again" to test consistency; (6) mock results use the live bands once the feedback is opened. Labelled as an estimate, not checked against examiners.
+
 **Counts after three books:** 15 scored candidate essays (8 Task 1, 7 Task 2), all between Band 5.0 and 7.0, plus 6 model answers.
 
 ### Where I left off
@@ -41,7 +44,7 @@
 ### Open decisions
 - Per-criterion labels: teachers score all four, or taken from examiner comments and checked (decide by end of Phase 1).
 - Accuracy target: share of essays within half a band of the examiner.
-- Confirm the Cambridge permission covers sending essays to outside AI services (before Phase 2).
+- ~~Confirm the Cambridge permission covers sending essays to outside AI services (before Phase 2).~~ Confirmed by Jamie, 27 Oct 2026.
 - What to do with examiner model answers (no band): keep out of training and testing, or use as high-band examples in the prompt.
 - Who holds the test set (later).
 - Writing band rounding rule (confirm with teachers).

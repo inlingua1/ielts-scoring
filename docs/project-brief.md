@@ -2,7 +2,8 @@
 
 ## Current stage (updated 23 Oct 2026)
 - Moving from PROTOTYPE to MVP planning, following supervisor feedback.
-- Prototype v8 (26 Oct 2026) is the reference build: https://claude.ai/artifact/TmPbz1ZJ31a9C7Wk3TwJBJ
+- Prototype v9 (27 Oct 2026) is the reference build: https://claude.ai/artifact/TmPbz1ZJ31a9C7Wk3TwJBJ
+  - v9 changes: Writing scores the learner's own answer with live AI (4 criteria, v8 feedback layout, labelled as an unvalidated estimate); the unchanged sample answer keeps its pre-written feedback; 20 words or fewer = Band 1 without AI; quotes and corrections are checked against the learner's text; "Score it again" for consistency checks; mock results use live bands once feedback is opened. This live scorer is a prompt, not the MVP scoring model.
 - It is MY artifact (shared as "Anyone with the link"). Read it with the Artifact tool (action "read") before changing it, then update that same artifact. Do NOT rebuild from scratch.
 - It declares the "sample" runtime capability for live AI. Check capabilities before changing any live-AI code.
 - The MVP needs its own backend (hosted scoring model, real accounts). The artifact cannot host a trained model.
