@@ -1,5 +1,3 @@
-Create docs/progress.md with exactly this content, then stop:
-
 # Progress log
 
 ## 26 Oct 2026: session 1
@@ -17,25 +15,33 @@ Create docs/progress.md with exactly this content, then stop:
 - Cambridge 2025 Academic processed: 5 essays (Task 1: 5.5, 6.0; Task 2: 6.5, 7.0, 7.0). Test 3 Task 1, Test 3 Task 2 and Test 4 Task 1 have no sample answer (confirmed against the book). All 5 essays were read from images.
 - Jamie checked both .txt files against the pages: they match. Task 1 figures checked (parts add up to totals).
 
+## 27 Oct 2026: session 2
+
+### Done
+- Cambridge 2024 Academic processed: 8 candidate essays (Task 1: 5.0, 6.5, 6.5, 6.5; Task 2: 6.0, 6.0, 6.0, 7.0). Every task has a sample. All read from images.
+- Cambridge 2023 Academic processed: 2 candidate essays (Task 1: 6.0, 5.5) and 6 examiner-written model answers (no band, labelled MODEL_ANSWER). All read from images.
+- Each book's .txt files now sit in its own folder next to its PDF (e.g. raw\cambridge2024_academic\). The parser reads subfolders.
+- Parser now recognises examiner model answers ("This model has been prepared by an examiner" / "Here are comments from another examiner:").
+- Rules agreed: crossed-out words are left out of the essay; examiner example overviews written as "for example: ..." stay in the comment; chart figures without labels are read from the axis and marked approximate.
+
+**Counts after three books:** 15 scored candidate essays (8 Task 1, 7 Task 2), all between Band 5.0 and 7.0, plus 6 model answers.
+
 ### Where I left off
-- Cambridge 2023 and 2024 Academic: trimmed PDFs are in raw\, not yet processed.
+- 2023 and 2024 essays not yet checked word by word against the pages.
 - To confirm: Cambridge 2025 Test 4 Task 2 prints "industry. The" or "industry, The".
+- More books are available (back to 2001), not yet in raw\.
 
 ### Next session
 1. In VS Code's terminal: git pull
-2. In Claude Code: read CLAUDE.md and docs/progress.md, then process 2023 and 2024 using the prompt below.
-3. Check every new essay read from an image word by word against the pages; check all Task 1 figures.
-4. Fix any mistakes in the .txt files, then run: python src\writing\parse_cambridge_samples.py
-5. Save a checked copy of the spreadsheet as essays_cambridge_checked.xlsx.
-6. Update this log; git add, commit, push.
-7. Take the counts for all three books to the Claude chat to decide: pilot baseline, or process more books.
-
-Prompt for step 2:
-"Now process cambridge2024_academic and cambridge2023_academic in DATA_DIR\raw, using exactly the same rules as for cambridge2025_academic. Before transcribing each book, check its PDF for possible missing pages: if a question page's '→ p. ___' reference points to a page that isn't in the PDF, list it and ask me before continuing. Some tasks genuinely have no sample answer. When both are done, run the parser and show me: the counts for all three books; which tasks had no sample answer; the EXTRACTED / READ FROM IMAGE list for the new essays; anything you were unsure about."
+2. Check the 2023 and 2024 essays word by word against the pages; check all Task 1 figures.
+3. Fix any mistakes in the .txt files, then run: python src\writing\parse_cambridge_samples.py
+4. Save a checked copy of the spreadsheet as essays_cambridge_checked.xlsx.
+5. Add more books to raw\ (one folder per book, trimmed to the Writing questions and Sample Writing answers).
 
 ### Open decisions
 - Per-criterion labels: teachers score all four, or taken from examiner comments and checked (decide by end of Phase 1).
 - Accuracy target: share of essays within half a band of the examiner.
 - Confirm the Cambridge permission covers sending essays to outside AI services (before Phase 2).
+- What to do with examiner model answers (no band): keep out of training and testing, or use as high-band examples in the prompt.
 - Who holds the test set (later).
 - Writing band rounding rule (confirm with teachers).

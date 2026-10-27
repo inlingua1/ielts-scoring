@@ -2,7 +2,7 @@
 Phase 1: turn extracted Cambridge "Sample Writing answers" text into a spreadsheet,
 one row per essay.
 
-Input:  two .txt files per book in DATA_DIR/raw/:
+Input:  two .txt files per book in DATA_DIR/raw/ or a subfolder of it (e.g. raw/cambridge18_academic/):
           cambridge18_academic.txt            sample answers + examiner comments
           cambridge18_academic_questions.txt  the Writing task questions (+ VISUAL: for Task 1)
         (use _gt instead of _academic for General Training books).
@@ -31,7 +31,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 
 HEADER_RE = re.compile(r"^TEST\s+(\d+)\s*,\s*WRITING\s+TASK\s+([12])\s*$", re.I | re.M)
 BAND_RE = re.compile(r"achieved\s+a\s+Band\s+(\d(?:\.\d)?)", re.I)
-COMMENT_RE = re.compile(r"^Here is the examiner'?s comment:?\s*$", re.I | re.M)
+COMMENT_RE = re.compile(r"^Here (?:is the examiner'?s comment|are comments from another examiner):?\s*$", re.I | re.M)
 EXAMPLE_RE = re.compile(r"^Example\b[^\n]{0,40}$", re.I | re.M)   # e.g. "Example overview"
 PAGE_JUNK_RE = re.compile(r"^\s*(\d{1,4}|Sample Writing answers)\s*$", re.I)
 FILE_RE = re.compile(r"^cambridge(\w+?)_(academic|gt)$", re.I)
@@ -141,12 +141,15 @@ def parse_book(path):
         test, task = h.group(1), h.group(2)
         band = BAND_RE.search(block)
         cm = COMMENT_RE.search(block)
+        # The intro is the first line ("This is an answer ... Band 6.0" or "This model has been prepared by an examiner").
+        intro_end = block.find("\n", band.end() if band else len(block) - len(block.lstrip()))
+        intro = block[:intro_end].lower()
+        script_type = "MODEL_ANSWER" if ("model" in intro or "examiner" in intro) else "CANDIDATE"
         problems = []
-        if not band:
+        if not band and script_type == "CANDIDATE":  # model answers have no band
             problems.append("band not found")
         if not cm:
             problems.append("examiner comment not found")
-        intro_end = block.find("\n", band.end()) if band else 0
         essay_raw = block[intro_end:cm.start() if cm else len(block)].strip()
         comment = block[cm.end():].strip() if cm else ""
         example = ""
@@ -154,8 +157,6 @@ def parse_book(path):
         if em:  # examiner-written example (e.g. a model overview): NOT part of the candidate's essay
             example = comment[em.end():].strip()
             comment = comment[:em.start()].strip()
-        intro = block[:intro_end].lower()
-        script_type = "MODEL_ANSWER" if ("model answer" in intro or "examiner" in intro) else "CANDIDATE"
         task_type = "T2" if task == "2" else ("T1_ACADEMIC" if module == "academic" else "T1_GT")
         essay, para_source = paragraphs(essay_raw)
         q_text, visual = questions.get((test, task), ("", ""))
@@ -256,7 +257,7 @@ def main():
     data = Path(args.data_dir)
     raw, clean = data / "raw", data / "clean"
     clean.mkdir(parents=True, exist_ok=True)
-    files = sorted(f for f in raw.glob("*.txt") if not f.stem.endswith("_questions"))
+    files = sorted(f for f in raw.rglob("*.txt") if not f.stem.endswith("_questions"))
     if not files:
         sys.exit(f"No .txt files in {raw}. Put one file per book there, e.g. cambridge18_academic.txt")
     rows = [r for f in files for r in parse_book(f)]
