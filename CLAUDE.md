@@ -14,13 +14,14 @@ Targets: same essay -> same bands on repeat runs; share within half a band of th
 ## Rubric rules (official band descriptors, Writing May 2023)
 - Task 1 = Task Achievement; Task 2 = Task Response; plus Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy.
 - Criteria are whole bands 0-9. A script must fully fit a band's positive features to get it.
+- Keep the full 0-9 scale (including the Band 1 and Band 0 rules), but accuracy matters most for bands 4-9, our students' range.
 - Bolded negative features cap the rating. 20 words or fewer = Band 1. Copied rubric is discounted.
 - Writing overall: Task 2 counts double. Speaking: average performance across all parts.
 - Output format: {"TR_TA": int, "CC": int, "LR": int, "GRA": int}
 
 ## Scoring runs
 - Temperature 0, fixed model version, saved in the results file.
-- Every scoring run reports the scorecard: consistency, within half a band, exact match, QWK, average bias, per band, per criterion, and the number of essays.
+- Every scoring run reports the scorecard: consistency, within half a band, exact match, QWK, average bias, per band, per criterion, and the number of essays (including how many at each band from 4 to 9).
 - Shared evaluation code lives in src/shared/.
 
 ## Working with me

@@ -71,6 +71,7 @@
 - Targets:
   1. Consistency (owner requirement): the same essay gets the same score on repeat runs.
   2. Agreement with teachers: proposed "within half a band most of the time". Exact figure TO CONFIRM. Consistent but wrong is not acceptable.
+  3. Band range (decided 27 Oct 2026): the scorer keeps the official 0–9 scale, including the Band 1 and Band 0 rules, but accuracy matters most for bands 4–9, the range expected from our students. The scorecard shows how many essays we have at each band from 4 to 9, so data gaps are visible.
 - Reference benchmark: IELTS reports examiner inter-rater reliability of 0.92 (Writing) and 0.90 (Speaking) for 2024–25 (ielts.org test statistics). Different statistic from QWK, so used as a reference only.
 - Data available:
   - Cambridge samples: overall band + examiner comment + sample answer. NO per-criterion scores. Permission confirmed.

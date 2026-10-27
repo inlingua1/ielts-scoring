@@ -55,6 +55,13 @@ def scorecard(essays):
 
     # Accuracy against the examiner's task band, for each run
     true = [e["examiner_band"] for e in complete]
+    # Reference: always predict the most common examiner band in this set (a tie goes to the band nearest the average).
+    # A model is only useful where it beats this.
+    const = max(sorted(set(true)), key=lambda b: (true.count(b), -abs(b - np.mean(true))))
+    card["reference"] = {"constant_band": const, **_accuracy(true, [const] * len(true))}
+    # Essays per examiner band in the range that matters most (4-9, project brief), zeros included so gaps show
+    card["band_coverage"] = {str(b / 2): true.count(b / 2) for b in range(8, 19)}
+    card["band_coverage_outside_4_9"] = sum(not 4 <= t <= 9 for t in true)
     card["runs"] = []
     for i in range(n_runs):
         pred = [task_band(e["runs"][i]) for e in complete]
@@ -64,7 +71,8 @@ def scorecard(essays):
             idx = [k for k, t in enumerate(true) if t == band]
             sub = _accuracy([true[k] for k in idx], [pred[k] for k in idx])
             run["per_band"][str(band)] = {"n": len(idx), "within_half_band": sub["within_half_band"],
-                                          "average_bias": sub["average_bias"]}
+                                          "average_bias": sub["average_bias"],
+                                          "reference_within_half_band": float(abs(band - const) <= 0.5)}
         labelled = [e for e in complete if e.get("examiner_criteria")]
         if labelled:
             run["per_criterion"] = {
@@ -84,15 +92,22 @@ def format_scorecard(card):
     if "consistency" in card:
         per = ", ".join(f"{c} {pct(v)}" for c, v in card["consistency_per_criterion"].items())
         lines.append(f"Consistency (same 4 bands on every run): {pct(card['consistency'])}   [{per}]")
+    qwk = lambda x: "n/a" if x is None else f"{x:.2f}"
+    ref = card.get("reference")
+    if "band_coverage" in card:
+        lines.append("Essays per examiner band (4-9): " + "  ".join(f"{b}: {n}" for b, n in card["band_coverage"].items())
+                     + f"   (outside 4-9: {card['band_coverage_outside_4_9']})")
+    if ref:
+        lines.append(f"Reference (ref): always guess the most common examiner band, {ref['constant_band']}")
     for i, run in enumerate(card.get("runs", []), start=1):
         lines.append(f"\nRun {i}")
-        lines.append(f"  Within half a band: {pct(run['within_half_band'])}")
-        lines.append(f"  Exact match:        {pct(run['exact_match'])}")
-        qwk = "n/a" if run["qwk"] is None else f"{run['qwk']:.2f}"
-        lines.append(f"  QWK:                {qwk}")
-        lines.append(f"  Average bias:       {num(run['average_bias'])} bands (+ = too generous)")
+        lines.append(f"  Within half a band: {pct(run['within_half_band']):<6} (ref {pct(ref['within_half_band'])})")
+        lines.append(f"  Exact match:        {pct(run['exact_match']):<6} (ref {pct(ref['exact_match'])})")
+        lines.append(f"  QWK:                {qwk(run['qwk']):<6} (ref {qwk(ref['qwk'])})")
+        lines.append(f"  Average bias:       {num(run['average_bias']):<6} (ref {num(ref['average_bias'])}) bands (+ = too generous)")
         lines.append("  Per band:  " + "; ".join(
-            f"{b}: n={v['n']}, within {pct(v['within_half_band'])}, bias {num(v['average_bias'])}"
+            f"{b}: n={v['n']}, within {pct(v['within_half_band'])} (ref {pct(v['reference_within_half_band'])}), "
+            f"bias {num(v['average_bias'])}"
             for b, v in run["per_band"].items()))
         pc = run["per_criterion"]
         lines.append("  Per criterion: " + (pc if isinstance(pc, str) else "; ".join(

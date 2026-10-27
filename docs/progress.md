@@ -26,7 +26,11 @@
 
 - Phase 2 pilot scorer written (src/writing/baseline_scorer.py, shared scorecard and split in src/shared/). Not run yet: needs ANTHROPIC_API_KEY in .env. The API no longer accepts temperature, so consistency relies on a fixed model and effort level, measured over 2 runs.
 - Prototype v9 published (same link). Changes: (1) Writing scores the learner's own answer with live AI on the four criteria, in the v8 feedback layout; (2) the unchanged sample answer keeps its pre-written feedback; (3) 20 words or fewer = Band 1 without AI; (4) quotes and corrections are checked against the learner's text before they show; (5) "Score it again" to test consistency; (6) mock results use the live bands once the feedback is opened. Labelled as an estimate, not checked against examiners.
-- Kaggle ruled out (one account per person; a personal account can't be used for school data). Open-model pilot moved to Google Colab's free tier: notebooks/baseline_open_model_colab.ipynb runs Qwen2.5-7B-Instruct in 4-bit on one T4 GPU, with inputs uploaded through Colab's file picker (not Google Drive) and results downloaded at the end. Same rubric prompts, answer checks and output format, so score_open_model_results.py works unchanged. The Kaggle notebook is kept. Not run yet.
+- Kaggle ruled out (one account per person; a personal account can't be used for school data). Open-model pilot moved to Google Colab's free tier: notebooks/baseline_open_model_colab.ipynb runs Qwen2.5-7B-Instruct in 4-bit on one T4 GPU, with inputs uploaded through Colab's file picker (not Google Drive) and results downloaded at the end. Same rubric prompts, answer checks and output format, so score_open_model_results.py works unchanged. The Kaggle notebook is kept.
+- 27 Oct 2026, pilot run: ran end to end on Colab with Qwen2.5-7B-Instruct (4-bit). 12 of 12 scored (the first run failed 10 of 12 because the model answered with an unnamed list; fixed by starting the answer with the first JSON key). Consistency 100%. 83% within half a band, but close to the constant-guess reference (always guessing 6.0 gives 67% within half a band and 33% exact; the model gets 25% exact, QWK 0.45). Scores are squeezed to the middle: 7 of 12 essays got 7/6/6/6 -> 6.5; weaker essays score too high, 7.0 essays too low. Biggest miss: C2024A-Test2-Task2 (examiner 6.0, model 7.5).
+- Scorecard now shows a reference line next to every result (always guessing the most common examiner band) and the number of essays at each band from 4 to 9.
+- Decided: keep the official 0–9 scale (including the Band 1 and Band 0 rules), but accuracy matters most for bands 4–9. Added to the project brief and CLAUDE.md.
+- Checked: results\*.json files hold only settings and totals (no essay text, essay IDs or essay-by-essay bands), so they don't need to be ignored; the essay-level .jsonl files are already ignored. Nothing in results\ has been committed.
 
 **Counts after three books:** 15 scored candidate essays (8 Task 1, 7 Task 2), all between Band 5.0 and 7.0, plus 6 model answers.
 
@@ -36,6 +40,7 @@
 - More books are available (back to 2001), not yet in raw\.
 
 ### Next session
+0. Next priority: process more books, aiming for a wider band range (now only 5.0–7.0; nothing at 4.0–4.5 or 7.5–9.0).
 1. In VS Code's terminal: git pull
 2. Check the 2023 and 2024 essays word by word against the pages; check all Task 1 figures.
 3. Fix any mistakes in the .txt files, then run: python src\writing\parse_cambridge_samples.py
