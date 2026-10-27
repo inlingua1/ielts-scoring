@@ -26,6 +26,7 @@
 
 - Phase 2 pilot scorer written (src/writing/baseline_scorer.py, shared scorecard and split in src/shared/). Not run yet: needs ANTHROPIC_API_KEY in .env. The API no longer accepts temperature, so consistency relies on a fixed model and effort level, measured over 2 runs.
 - Prototype v9 published (same link). Changes: (1) Writing scores the learner's own answer with live AI on the four criteria, in the v8 feedback layout; (2) the unchanged sample answer keeps its pre-written feedback; (3) 20 words or fewer = Band 1 without AI; (4) quotes and corrections are checked against the learner's text before they show; (5) "Score it again" to test consistency; (6) mock results use the live bands once the feedback is opened. Labelled as an estimate, not checked against examiners.
+- Kaggle ruled out (one account per person; a personal account can't be used for school data). Open-model pilot moved to Google Colab's free tier: notebooks/baseline_open_model_colab.ipynb runs Qwen2.5-7B-Instruct in 4-bit on one T4 GPU, with inputs uploaded through Colab's file picker (not Google Drive) and results downloaded at the end. Same rubric prompts, answer checks and output format, so score_open_model_results.py works unchanged. The Kaggle notebook is kept. Not run yet.
 
 **Counts after three books:** 15 scored candidate essays (8 Task 1, 7 Task 2), all between Band 5.0 and 7.0, plus 6 model answers.
 
