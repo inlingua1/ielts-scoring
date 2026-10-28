@@ -22,6 +22,7 @@ Targets: same essay -> same bands on repeat runs; share within half a band of th
 ## Scoring runs
 - Temperature 0, fixed model version, saved in the results file.
 - Every scoring run reports the scorecard: consistency, within half a band, exact match, QWK, average bias, per band, per criterion, and the number of essays (including how many at each band from 4 to 9).
+- Examiner model answers (script_type MODEL_ANSWER): no band, never training data, never in the scorecard. Every scoring run also scores them in a separate "model answer check" section and flags any overall band below 7.0. May later be used as feedback examples.
 - Shared evaluation code lives in src/shared/.
 
 ## Working with me

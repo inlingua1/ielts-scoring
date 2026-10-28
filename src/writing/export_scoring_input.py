@@ -4,6 +4,8 @@ Export what an outside scoring model may see, for running the baseline somewhere
 Writes to DATA_DIR/clean/:
     scoring_input_<split>.jsonl  one essay per line: essay_id, task_type, question_text, task1_visual_notes, essay_text
                                  (no bands, no examiner comments, no test-set essays)
+    scoring_input_<split>_model_answers.jsonl  the examiner model answers in the same set, same columns
+                                 (scored only for the model answer check, never for the scorecard)
     rubric_prompts.json          the exact system prompt baseline_scorer.py uses for each task type, with its hash
 
 Run from the project folder, with (.venv) active. Nothing is sent anywhere; the files stay in DATA_DIR.
@@ -36,14 +38,17 @@ def main():
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
     df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx")
-    df = df[(df.script_type == "CANDIDATE") & df.overall_band.notna()].copy()
     df = df[df.question_id.map(split_of) == args.split].sort_values("essay_id")
     df["task1_visual_notes"] = df.task1_visual_notes.fillna("")
+    models = df[df.script_type == "MODEL_ANSWER"]
+    df = df[(df.script_type == "CANDIDATE") & df.overall_band.notna()]
 
     out = data / "clean" / f"scoring_input_{args.split}.jsonl"
-    with open(out, "w", encoding="utf-8") as f:
-        for row in df[FIELDS].to_dict("records"):
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    models_out = data / "clean" / f"scoring_input_{args.split}_model_answers.jsonl"
+    for rows, path in ((df, out), (models, models_out)):
+        with open(path, "w", encoding="utf-8") as f:
+            for row in rows[FIELDS].to_dict("records"):
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     descriptors = load_descriptors(data / "reference" / "ielts_writing_band_descriptors.pdf")
     prompts = {t: system_prompt(t, descriptors) for t in TASK_NAMES}
@@ -54,6 +59,7 @@ def main():
     }, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(f"Saved {len(df)} {args.split} essays to {out}")
+    print(f"Saved {len(models)} {args.split} model answers to {models_out}")
     print(f"Saved rubric prompts to {data / 'clean' / 'rubric_prompts.json'}")
     print("Columns:", ", ".join(FIELDS), "(no bands, no examiner comments)")
 

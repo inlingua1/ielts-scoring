@@ -77,6 +77,7 @@
   - Cambridge samples: overall band + examiner comment + sample answer. NO per-criterion scores. Permission confirmed.
   - Cambridge essays = MAIN training data (owner decision). Own students' essays with teacher scores = extra data. Consent and anonymisation TO CONFIRM.
   - If any samples are examiner-written model answers rather than candidate scripts, label them separately.
+  - Examiner model answers (decided 28 Oct 2026; e.g. Cambridge 2023, "prepared by an examiner as an example of a very good answer"): no band label, never used as training data, kept out of the scorecard. Used as a separate sanity check: every scoring run also scores them and reports their bands in their own section, flagging any with an overall band below 7.0. May later be used as feedback examples.
 - Implication: this data can teach the OVERALL band. Per-criterion bands need either (a) teachers adding the 4 criterion scores, or (b) criterion scores drawn from examiner comments and checked by teachers. TO DECIDE.
 - Steps:
   1. Define the output (bands per criterion per task, following the rubric rules above).

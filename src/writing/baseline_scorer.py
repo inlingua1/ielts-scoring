@@ -2,7 +2,8 @@
 Phase 2: baseline scorer. Sends each essay with the official band descriptors to Claude (no training,
 no example essays), gets the four criterion bands back as JSON, runs everything twice and reports the scorecard.
 
-Reads:  DATA_DIR/clean/essays_cambridge.xlsx  (candidate scripts with an examiner band only)
+Reads:  DATA_DIR/clean/essays_cambridge.xlsx  (candidate scripts with an examiner band, for the scorecard;
+                                                examiner model answers, for the separate model answer check)
         DATA_DIR/reference/ielts_writing_band_descriptors.pdf
 Writes: results/baseline_<split>_<date-time>.json          settings + scorecard (no essay text)
         results/baseline_<split>_<date-time>_essays.jsonl  bands per essay (kept out of Git by .gitignore)
@@ -27,6 +28,7 @@ from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "shared" can be imported
 from descriptors import descriptors_text, load_descriptors  # noqa: E402
+from shared.model_answer_check import format_model_answer_check, model_answer_check  # noqa: E402
 from shared.scorecard import CRITERIA, format_scorecard, scorecard, task_band  # noqa: E402
 from shared.split import split_of  # noqa: E402
 
@@ -124,13 +126,15 @@ def main():
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
     df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx")
-    df = df[(df.script_type == "CANDIDATE") & df.overall_band.notna()].copy()
     df["split"] = df.question_id.map(split_of)
+    models = df[(df.script_type == "MODEL_ANSWER") & (df.split == args.split)].sort_values("essay_id")
+    df = df[(df.script_type == "CANDIDATE") & df.overall_band.notna()].copy()
     print("Essays per set:", df.split.value_counts().to_dict(), "(test set is never scored here)")
     df = df[df.split == args.split].sort_values("essay_id")
     if args.limit:
-        df = df.head(args.limit)
-    print(f"Scoring {len(df)} {args.split} essays x {args.runs} runs with {MODEL}, effort {EFFORT}")
+        df, models = df.head(args.limit), models.head(args.limit)
+    print(f"Scoring {len(df)} {args.split} essays + {len(models)} model answers (check only) "
+          f"x {args.runs} runs with {MODEL}, effort {EFFORT}")
 
     descriptors = load_descriptors(data / "reference" / "ielts_writing_band_descriptors.pdf")
     systems = {t: system_prompt(t, descriptors) for t in TASK_NAMES}
@@ -146,12 +150,14 @@ def main():
         sys.exit("No API key: add ANTHROPIC_API_KEY=... to .env (never commit .env).")
 
     client = anthropic.Anthropic()
-    per_essay = {r.essay_id: {"essay_id": r.essay_id, "task_type": r.task_type, "examiner_band": float(r.overall_band),
-                              "examiner_criteria": None, "runs": [], "problems": []} for r in df.itertuples()}
+    todo = pd.concat([df, models])
+    per_essay = {r.essay_id: {"essay_id": r.essay_id, "task_type": r.task_type, "script_type": r.script_type,
+                              "examiner_band": float(r.overall_band) if r.script_type == "CANDIDATE" else None,
+                              "examiner_criteria": None, "runs": [], "problems": []} for r in todo.itertuples()}
     total = {k: 0 for k in PRICE}
     for run in range(1, args.runs + 1):
         print(f"\nRun {run}")
-        for r in df.itertuples():
+        for r in todo.itertuples():
             e = per_essay[r.essay_id]
             if r.word_count <= 20:  # rubric rule: 20 words or fewer = Band 1, no need to ask the model
                 bands, usage, problem = {c: 1 for c in CRITERIA}, {}, ""
@@ -163,11 +169,14 @@ def main():
             if problem:
                 e["problems"].append(f"run {run}: {problem}")
             shown = " ".join(f"{c}={bands[c]}" for c in CRITERIA) + f" -> {task_band(bands)}" if bands else problem
-            print(f"  {r.essay_id:<20} examiner {r.overall_band:<4} model {shown}")
+            examiner = r.overall_band if r.script_type == "CANDIDATE" else "n/a"
+            print(f"  {r.essay_id:<20} examiner {examiner:<4} model {shown}")
 
-    card = scorecard(list(per_essay.values()))
+    card = scorecard([e for e in per_essay.values() if e["script_type"] == "CANDIDATE"])
+    check, check_rows = model_answer_check([e for e in per_essay.values() if e["script_type"] == "MODEL_ANSWER"])
     cost = sum(total[k] * PRICE[k] for k in PRICE) / 1e6
     print("\n" + format_scorecard(card))
+    print("\n" + format_model_answer_check(check, check_rows))
     print(f"\nTokens: {total}   cost about ${cost:.2f}")
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
@@ -183,7 +192,7 @@ def main():
         "data_file": "clean/essays_cambridge.xlsx",
     }
     Path(f"{out}.json").write_text(json.dumps(
-        {"settings": settings, "scorecard": card, "tokens": total, "cost_usd": round(cost, 2)}, indent=2))
+        {"settings": settings, "scorecard": card, "model_answer_check": check, "tokens": total, "cost_usd": round(cost, 2)}, indent=2))
     with open(f"{out}_essays.jsonl", "w", encoding="utf-8") as f:
         for e in per_essay.values():
             f.write(json.dumps(e) + "\n")

@@ -45,6 +45,8 @@
 - Jamie checked the Cambridge 2024 .txt against the pages: correct. Spreadsheet rebuilt (no text changes) and saved as clean\essays_cambridge_checked.xlsx with the 8 C2024A essays marked text_checked and paragraphs_checked.
 - OCR flags tightened: decades like "70s" are no longer flagged ("Modern" was fixed on 27 Oct). 0 essays flagged now.
 - New way of checking: Claude no longer asks for word-by-word checks; it lists only the words or figures it is unsure of, and Jamie checks those.
+- Cambridge 2023 also marked as checked in essays_cambridge_checked.xlsx.
+- Decided: examiner model answers get no band, are never training data and stay out of the scorecard. Every scoring run now also scores them in a separate "model answer check" and flags any below 7.0 (src/shared/model_answer_check.py, used by baseline_scorer.py and score_open_model_results.py). export_scoring_input.py also writes scoring_input_train_model_answers.jsonl (5 train model answers; 1 more is in tune, none in test); the Colab notebook asks for it as a third upload and scores it too.
 
 ### Next session
 0. Next priority: process more books, aiming for a wider band range (now only 5.0–7.0; nothing at 4.0–4.5 or 7.5–9.0).
@@ -58,6 +60,6 @@
 - Per-criterion labels: teachers score all four, or taken from examiner comments and checked (decide by end of Phase 1).
 - Accuracy target: share of essays within half a band of the examiner.
 - ~~Confirm the Cambridge permission covers sending essays to outside AI services (before Phase 2).~~ Confirmed by Jamie, 27 Oct 2026.
-- What to do with examiner model answers (no band): keep out of training and testing, or use as high-band examples in the prompt.
+- ~~What to do with examiner model answers (no band).~~ Decided 28 Oct 2026: separate check only (see project brief).
 - Who holds the test set (later).
 - Writing band rounding rule (confirm with teachers).
