@@ -84,3 +84,20 @@
 2. Claude fills the VISUAL sections and proofreads the essays against the page images; Jamie checks only the to-fix list.
 3. python src\writing\parse_cambridge_samples.py, then mark the book in essays_cambridge_checked.xlsx.
 4. Delete raw\<book>_extracted.txt when the book is done.
+
+## 28 Oct 2026: session 5
+
+### Done
+- Cambridge 2021, 2022 and 2015 Academic processed and checked with the validated method (extract, build, Claude proofreads against the page images, Jamie checks the corrections list, the chart drafts and one spot-check essay per book). No missing pages in any book. All 24 essays marked checked (Jamie 28 Oct 2026) in essays_cambridge_checked.xlsx; VISUAL sections filled (estimated values marked approximate). 0 parse problems, 0 OCR flags; no Task 1 VISUAL section is empty in any book.
+  - 2021: 8 candidate essays (bands 4.0-7.0), 33 OCR corrections, 3 false paragraph breaks removed.
+  - 2022: 8 candidate essays (bands 5.5-7.5). Real text layer, so no word errors; the paragraph breaks and a website watermark were fixed in the tools.
+  - 2015: 4 candidate essays (bands 3.5, 4.5, 5.5, 6.5) and 4 model answers with no examiner comment. 137 OCR corrections (82 in the Band 3.5 essay, which is in a handwriting font), comment/essay boundaries fixed in 3 essays, website footers removed.
+  - Where Jamie's hand edits differed from the page image (10 words in 2015, e.g. typing slips in examiner comments), the page wording was used. Jamie's other edits were kept.
+- Tool changes: paragraph-gap threshold 1.45 -> 1.3 (extract_book_text.py); the builder drops website footers and watermarks, handles the older layout where the examiner comment comes before the essay, and allows model answers with no comment; the parser now requires an examiner comment only for candidate essays.
+
+**Coverage after seven books:** 43 candidate essays (22 Task 1, 21 Task 2), 38 checked, plus 10 model answers. Bands: 4.0: 1, 4.5: 2, 5.0: 2, 5.5: 5, 6.0: 12, 6.5: 11, 7.0: 7, 7.5: 2, 8.0-9.0: 0. One essay is below the 4-9 range (C2015A-Test2-Task2, Band 3.5); it stays in the data (full 0-9 scale).
+
+### Next session
+1. Process the remaining books the same way: Cambridge 2016, 2017, 2019, 2008 and 2018 (PDFs to be added to raw\).
+2. After those: re-split the data (by question_id) and run the Colab pilot again.
+3. Cambridge 2025 (5 essays) is still not marked checked.

@@ -149,7 +149,7 @@ def parse_book(path):
         problems = []
         if not band and script_type == "CANDIDATE":  # model answers have no band
             problems.append("band not found")
-        if not cm:
+        if not cm and script_type == "CANDIDATE":  # some books print model answers with no comment
             problems.append("examiner comment not found")
         essay_raw = block[intro_end:cm.start() if cm else len(block)].strip()
         comment = block[cm.end():].strip() if cm else ""

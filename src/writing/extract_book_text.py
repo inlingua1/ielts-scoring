@@ -40,7 +40,7 @@ DPI = 300
 PSM = "4"                        # Tesseract layout mode: 4 = one column of text of varying sizes
 MIN_IMAGE_SHARE = (0.35, 0.06)   # OCR an image only if at least 35% of page width and 6% of page height
 MAX_WORDS_BEHIND_IMAGE = 20      # more text-layer words than this inside an image = it already has text
-PARA_GAP = 1.45                  # a line gap this many times the usual gap = new paragraph
+PARA_GAP = 1.3                   # a line gap this many times the usual gap = new paragraph (Cambridge 2022: 1.38)
 
 
 def find_tesseract():

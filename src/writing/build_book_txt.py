@@ -40,10 +40,15 @@ SPEND_RE = re.compile(r"^\s*You should spend about", re.I)
 WRITE_LEAST_RE = re.compile(r"Write at least \d+ words\.?\s*$", re.I)
 BAND_RE = re.compile(r"achieved\s+a\s+Band\s+\d(?:\.\d)?", re.I)
 MODEL_RE = re.compile(r"model has been prepared by an examiner", re.I)
+COMMENT_INLINE_RE = re.compile(r"(Here (?:is the examiner'?s comment|are comments from another examiner)\s*:?)", re.I)
 INTRO_END_RE = re.compile(r"achieved\s+a\s+Band\s+\d(?:\.\d)?\s+score\.|one example out of many possible approaches\.", re.I)
 COMMENT_RE = re.compile(r"^\s*Here (?:is the examiner'?s comment|are comments from another examiner)\s*:?\s*$", re.I)
-# Page furniture: page numbers, running headers, watermarks, side tabs.
-JUNK_RE = re.compile(r"^\s*(\d{1,4}|Sample Writing answers|Writing|Test\s+\d|@\w+|[\W_]{1,3})\s*$", re.I)
+# Page furniture: page numbers, running headers, watermarks, side tabs, website footers,
+# and the SAMPLE ANSWER / MODEL ANSWER labels of older books.
+JUNK_RE = re.compile(r"^\s*(\d{1,4}|Sample Writing answers|Writing|Test\s+\d|@\w+|[\W_]{1,3}"
+                     r"|(?:Model and sample answers for)?\s*Writing tasks|Model and sample answers for"
+                     r"|SAMPLE ANSWER|MODEL ANSWER|.*\bwww\.\s*\S+.*"
+                     r"|.{0,30}\b[\w-]+\.(?:edu\.\w{2}|com|net|org|vn)\b.{0,30})\s*$", re.I)
 
 QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
 
@@ -165,22 +170,43 @@ def find_answers(lines, fix):
         intro = " ".join(x.strip() for _, _, x in block[:j])
         body = block[j + 1:]
         cut = INTRO_END_RE.search(intro)
+        comment_first = None
         if cut and intro[cut.end():].strip():
-            body = [(block[0][0], block[0][1], intro[cut.end():].strip()), (block[0][0], block[0][1], "")] + body
+            rest = intro[cut.end():].strip()
+            inline = COMMENT_INLINE_RE.match(rest)
+            if inline:      # older books: "... score. Here is the examiner's comment:" then comment, then essay
+                comment_first = (inline.group(1), rest[inline.end():].strip())
+            else:
+                body = [(block[0][0], block[0][1], rest), (block[0][0], block[0][1], "")] + body
+                fix.append(f"{where}: essay started on the intro's line; split after the intro sentence, check the first paragraph")
             intro = intro[:cut.end()]
-            fix.append(f"{where}: essay started on the intro's line; split after the intro sentence, check the first paragraph")
         if not (BAND_RE.search(intro) or MODEL_RE.search(intro)):
             fix.append(f"{where}: first paragraph is not a recognised intro "
                        f"('achieved a Band ...' or 'model has been prepared by an examiner'); check")
 
         c = next((j for j, (_, _, x) in enumerate(body) if x and COMMENT_RE.match(x)), None)
-        if c is None:
+        if comment_first:
+            # The comment is taken to be the first paragraph after the intro; the essay is the rest.
+            e = next((j for j, (_, _, x) in enumerate(body) if not x), len(body))
+            marker = comment_first[0]
+            comment = ([(0, 0, comment_first[1])] if comment_first[1] else []) + body[:e]
+            essay = body[e + 1:]
+            fix.append(f"{where}: comment comes before the essay; the first paragraph after the intro was "
+                       f"taken as the comment, check where the essay starts")
+            comment_end = body[e - 1][0] if e else 0
+            fix.extend(m for ln, m in breaks if ln > comment_end)
+        elif c is None and MODEL_RE.search(intro):
+            fix.append(f"{where}: model answer has no examiner comment (none found in the book)")
+            essay, marker, comment = body, "", []
+            fix.extend(m for _, m in breaks)
+        elif c is None:
             fix.append(f"{where}: no \"Here is the examiner's comment:\" line found; essay and comment not split")
             essay, marker, comment = body, "Here is the examiner's comment:", []
+            fix.extend(m for _, m in breaks)
         else:
             essay, marker, comment = body[:c], body[c][2].strip(), body[c + 1:]
-        # Page breaks matter only inside the essay; comment paragraphs are joined anyway.
-        fix.extend(m for ln, m in breaks if c is None or ln < body[c][0])
+            # Page breaks matter only inside the essay; comment paragraphs are joined anyway.
+            fix.extend(m for ln, m in breaks if ln < body[c][0])
         while essay and not essay[-1][2]:
             essay.pop()
         for ln, pg, x in essay:     # short leftovers inside an essay are usually OCR noise
@@ -233,7 +259,7 @@ def main():
         if task == "1":
             part += "VISUAL:\n"
         q_parts.append(part)
-    a_parts = [f"TEST {t}, WRITING TASK {k}\n{intro}\n{essay}\n{marker}\n{comment}\n"
+    a_parts = [f"TEST {t}, WRITING TASK {k}\n{intro}\n{essay}\n" + (f"{marker}\n{comment}\n" if marker else "")
                for t, k, intro, essay, marker, comment in answers]
     for t, k, *_ in answers:
         if (t, k) not in questions:
