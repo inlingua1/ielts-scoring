@@ -39,10 +39,17 @@
 - To confirm: Cambridge 2025 Test 4 Task 2 prints "industry. The" or "industry, The".
 - More books are available (back to 2001), not yet in raw\.
 
+## 28 Oct 2026: session 3
+
+### Done
+- Jamie checked the Cambridge 2024 .txt against the pages: correct. Spreadsheet rebuilt (no text changes) and saved as clean\essays_cambridge_checked.xlsx with the 8 C2024A essays marked text_checked and paragraphs_checked.
+- OCR flags tightened: decades like "70s" are no longer flagged ("Modern" was fixed on 27 Oct). 0 essays flagged now.
+- New way of checking: Claude no longer asks for word-by-word checks; it lists only the words or figures it is unsure of, and Jamie checks those.
+
 ### Next session
 0. Next priority: process more books, aiming for a wider band range (now only 5.0–7.0; nothing at 4.0–4.5 or 7.5–9.0).
 1. In VS Code's terminal: git pull
-2. Check the 2023 and 2024 essays word by word against the pages; check all Task 1 figures.
+2. ~~Check the 2023 and 2024 essays word by word~~ 2024 done (28 Oct). 2023: confirm whether checked. New books: check only the flagged items.
 3. Fix any mistakes in the .txt files, then run: python src\writing\parse_cambridge_samples.py
 4. Save a checked copy of the spreadsheet as essays_cambridge_checked.xlsx.
 5. Add more books to raw\ (one folder per book, trimmed to the Writing questions and Sample Writing answers).

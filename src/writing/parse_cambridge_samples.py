@@ -39,7 +39,7 @@ Q_RE = re.compile(r"^QUESTION:\s*$(.*?)(?:^VISUAL:\s*$(.*))?\Z", re.I | re.M | r
 
 # Patterns that are usually OCR mistakes, not candidate mistakes. Flagged for a person to check.
 OCR_PATTERNS = [
-    (re.compile(r"\b(?=\w*\d)(?=\w*[A-Za-z])\w+\b"), "letters and digits mixed"),
+    (re.compile(r"\b(?!\d+s\b)(?=\w*\d)(?=\w*[A-Za-z])\w+\b"), "letters and digits mixed"),  # 70s, 1990s are fine
     (re.compile(r"\b(?:[1Il]\s?)?B?OO\b"), "looks like a year read wrongly (e.g. IBOO = 1800)"),
     (re.compile(r"\bIh[a-z]+\b"), "'Ih' at word start (often 'Th')"),
     (re.compile(r"\btg\b"), "'tg' (often 'to')"),
