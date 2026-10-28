@@ -258,7 +258,7 @@ def main():
     data = Path(args.data_dir)
     raw, clean = data / "raw", data / "clean"
     clean.mkdir(parents=True, exist_ok=True)
-    files = sorted(f for f in raw.rglob("*.txt") if not f.stem.endswith("_questions"))
+    files = sorted(f for f in raw.rglob("*.txt") if not f.stem.endswith(("_questions", "_extracted")))
     if not files:
         sys.exit(f"No .txt files in {raw}. Put one file per book there, e.g. cambridge18_academic.txt")
     rows = [r for f in files for r in parse_book(f)]
