@@ -49,7 +49,7 @@
 ### Next session
 0. Next priority: process more books, aiming for a wider band range (now only 5.0–7.0; nothing at 4.0–4.5 or 7.5–9.0).
 1. In VS Code's terminal: git pull
-2. ~~Check the 2023 and 2024 essays word by word~~ 2024 done (28 Oct). 2023: confirm whether checked. New books: check only the flagged items.
+2. ~~Check the 2023 and 2024 essays word by word~~ 2023 and 2024 done (28 Oct), both marked in essays_cambridge_checked.xlsx. New books: check only the flagged items.
 3. Fix any mistakes in the .txt files, then run: python src\writing\parse_cambridge_samples.py
 4. Save a checked copy of the spreadsheet as essays_cambridge_checked.xlsx.
 5. Add more books to raw\ (one folder per book, trimmed to the Writing questions and Sample Writing answers).
