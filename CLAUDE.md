@@ -10,6 +10,7 @@ Targets: same essay -> same bands on repeat runs; share within half a band of th
 - Split by question_id: all essays for one question go in the same set (train/tune/test).
 - Never read or use the test set. The developer holds it and runs it once at the end.
 - Keep essay text exactly as written, errors included. Never correct it.
+- Struck-through text: crossed-out words in a candidate's essay are removed. In examiner comments, struck-through words are kept, marked as [struck: word].
 
 ## Rubric rules (official band descriptors, Writing May 2023)
 - Task 1 = Task Achievement; Task 2 = Task Response; plus Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy.

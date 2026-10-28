@@ -63,3 +63,24 @@
 - ~~What to do with examiner model answers (no band).~~ Decided 28 Oct 2026: separate check only (see project brief).
 - Who holds the test set (later).
 - Writing band rounding rule (confirm with teachers).
+
+## 28 Oct 2026: session 4
+
+### Done
+- New book pipeline (no hand transcription; Claude never quotes book text in chat): src/writing/extract_book_text.py reads each page's text, or OCRs scanned pages with Tesseract, into raw\<book>_extracted.txt; src/writing/build_book_txt.py turns that into the parser's two .txt files plus a to-fix list (line numbers only).
+- Proofreading method: Claude compares the OCR text with the page images and reports only differences (page, line, OCR word -> page word). It never corrects the candidate's own spelling, grammar or punctuation, and removes crossed-out words.
+- Test on Cambridge 2024 (not fully blind: Claude had seen difference counts earlier): 75 of 75 OCR errors fixed, 0 candidate errors changed, all 8 essays identical to Jamie's checked copy.
+- Blind test on Cambridge 2020 (C2020A-Test3-Task2 and C2020A-Test4-Task1, Jamie's hand check opened only after Claude's list was saved): 13 real errors (9 words, 4 false paragraph breaks). Claude found 13 of 13; the hand check found 5 of the 9 words. Neither changed a candidate's error. Decision: the validated method is used for the remaining books.
+- Decided: crossed-out words in a candidate's essay are removed; struck-through words in examiner comments are kept, marked as [struck: word] (added to CLAUDE.md).
+- Cambridge 2020 Academic added: 8 candidate essays (bands 6.0-7.0), VISUAL sections filled and checked, OCR corrections applied (31 numbers and "I"s first, then 31 essay words and 4 examiner-comment fixes from proofreading) and 5 false paragraph breaks removed. 0 parse problems, 0 OCR flags. All 8 marked checked (Jamie 28 Oct 2026) in essays_cambridge_checked.xlsx.
+
+**Counts after four books:** 23 candidate essays (12 Task 1, 11 Task 2), all between Band 5.0 and 7.0, 18 of them checked, plus 6 model answers.
+
+### Next session
+0. Next priority unchanged: more books, aiming for bands 4.0-4.5 and 7.5-9.0. Cambridge 2025 (5 essays) is not yet marked checked.
+1. For each new book (one folder in raw\ with its trimmed PDF):
+   python src\writing\extract_book_text.py <book>
+   python src\writing\build_book_txt.py <book>
+2. Claude fills the VISUAL sections and proofreads the essays against the page images; Jamie checks only the to-fix list.
+3. python src\writing\parse_cambridge_samples.py, then mark the book in essays_cambridge_checked.xlsx.
+4. Delete raw\<book>_extracted.txt when the book is done.
