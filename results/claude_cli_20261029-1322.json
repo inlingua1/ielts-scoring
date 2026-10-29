@@ -1,0 +1,560 @@
+{
+  "settings": {
+    "date": "2026-10-29T13:17:23",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "claude_code_version": "2.1.312 (Claude Code)",
+    "prompt_version": "cli-v1",
+    "prompt_sha256": "{\"T1_ACADEMIC\": \"19c792ca9316\", \"T2\": \"d9720b5cfa36\"}",
+    "examples": "{\"T1_ACADEMIC\": [\"C2024A-Test4-Task1\", \"C2022A-Test1-Task1\", \"C2024A-Test3-Task1\"], \"T2\": [\"C2015A-Test4-Task2\", \"C2020A-Test2-Task2\", \"C2025A-Test2-Task2\"]}",
+    "runs": 2,
+    "data_file": "clean/essays_cambridge.xlsx",
+    "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
+    "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, --system-prompt-file, --no-session-persistence, Claude/Anthropic env vars removed"
+  },
+  "scorecard": {
+    "n_essays": 29,
+    "n_failed": 0,
+    "n_runs": 2,
+    "consistency": 0.7586206896551724,
+    "consistency_per_criterion": {
+      "TR_TA": 0.896551724137931,
+      "CC": 0.9310344827586207,
+      "LR": 0.896551724137931,
+      "GRA": 0.9310344827586207
+    },
+    "reference": {
+      "constant_band": 6.0,
+      "within_half_band": 0.6206896551724138,
+      "exact_match": 0.3103448275862069,
+      "qwk": 0.0,
+      "average_bias": -0.05172413793103448
+    },
+    "band_coverage": {
+      "4.0": 1,
+      "4.5": 1,
+      "5.0": 1,
+      "5.5": 4,
+      "6.0": 9,
+      "6.5": 5,
+      "7.0": 5,
+      "7.5": 2,
+      "8.0": 0,
+      "8.5": 0,
+      "9.0": 0
+    },
+    "band_coverage_outside_4_9": 1,
+    "runs": [
+      {
+        "within_half_band": 0.7931034482758621,
+        "exact_match": 0.3103448275862069,
+        "qwk": 0.7155284101425134,
+        "average_bias": -0.3275862068965517,
+        "per_band": {
+          "3.5": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": 0.5,
+            "reference_within_half_band": 0.0
+          },
+          "4.0": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": 0.0,
+            "reference_within_half_band": 0.0
+          },
+          "4.5": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": 0.5,
+            "reference_within_half_band": 0.0
+          },
+          "5.0": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": 0.0,
+            "reference_within_half_band": 0.0
+          },
+          "5.5": {
+            "n": 4,
+            "within_half_band": 1.0,
+            "average_bias": -0.125,
+            "reference_within_half_band": 1.0
+          },
+          "6.0": {
+            "n": 9,
+            "within_half_band": 0.8888888888888888,
+            "average_bias": -0.16666666666666666,
+            "reference_within_half_band": 1.0
+          },
+          "6.5": {
+            "n": 5,
+            "within_half_band": 0.8,
+            "average_bias": -0.7,
+            "reference_within_half_band": 1.0
+          },
+          "7.0": {
+            "n": 5,
+            "within_half_band": 0.4,
+            "average_bias": -0.8,
+            "reference_within_half_band": 0.0
+          },
+          "7.5": {
+            "n": 2,
+            "within_half_band": 0.5,
+            "average_bias": -0.5,
+            "reference_within_half_band": 0.0
+          }
+        },
+        "per_criterion": "not available: no criterion labels yet"
+      },
+      {
+        "within_half_band": 0.8275862068965517,
+        "exact_match": 0.27586206896551724,
+        "qwk": 0.7592926741248647,
+        "average_bias": -0.3103448275862069,
+        "per_band": {
+          "3.5": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": 0.5,
+            "reference_within_half_band": 0.0
+          },
+          "4.0": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": 0.0,
+            "reference_within_half_band": 0.0
+          },
+          "4.5": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": 0.5,
+            "reference_within_half_band": 0.0
+          },
+          "5.0": {
+            "n": 1,
+            "within_half_band": 1.0,
+            "average_bias": -0.5,
+            "reference_within_half_band": 0.0
+          },
+          "5.5": {
+            "n": 4,
+            "within_half_band": 1.0,
+            "average_bias": -0.125,
+            "reference_within_half_band": 1.0
+          },
+          "6.0": {
+            "n": 9,
+            "within_half_band": 0.8888888888888888,
+            "average_bias": -0.16666666666666666,
+            "reference_within_half_band": 1.0
+          },
+          "6.5": {
+            "n": 5,
+            "within_half_band": 0.8,
+            "average_bias": -0.7,
+            "reference_within_half_band": 1.0
+          },
+          "7.0": {
+            "n": 5,
+            "within_half_band": 0.6,
+            "average_bias": -0.6,
+            "reference_within_half_band": 0.0
+          },
+          "7.5": {
+            "n": 2,
+            "within_half_band": 0.5,
+            "average_bias": -0.5,
+            "reference_within_half_band": 0.0
+          }
+        },
+        "per_criterion": "not available: no criterion labels yet"
+      }
+    ]
+  },
+  "scorecard_by_set": {
+    "train": {
+      "n_essays": 23,
+      "n_failed": 0,
+      "n_runs": 2,
+      "consistency": 0.782608695652174,
+      "consistency_per_criterion": {
+        "TR_TA": 0.9130434782608695,
+        "CC": 0.9130434782608695,
+        "LR": 0.8695652173913043,
+        "GRA": 0.9565217391304348
+      },
+      "reference": {
+        "constant_band": 6.0,
+        "within_half_band": 0.6521739130434783,
+        "exact_match": 0.30434782608695654,
+        "qwk": 0.0,
+        "average_bias": -0.06521739130434782
+      },
+      "band_coverage": {
+        "4.0": 1,
+        "4.5": 0,
+        "5.0": 1,
+        "5.5": 3,
+        "6.0": 7,
+        "6.5": 5,
+        "7.0": 3,
+        "7.5": 2,
+        "8.0": 0,
+        "8.5": 0,
+        "9.0": 0
+      },
+      "band_coverage_outside_4_9": 1,
+      "runs": [
+        {
+          "within_half_band": 0.782608695652174,
+          "exact_match": 0.21739130434782608,
+          "qwk": 0.6354029062087185,
+          "average_bias": -0.391304347826087,
+          "per_band": {
+            "3.5": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": 0.5,
+              "reference_within_half_band": 0.0
+            },
+            "4.0": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": 0.0,
+              "reference_within_half_band": 0.0
+            },
+            "5.0": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": 0.0,
+              "reference_within_half_band": 0.0
+            },
+            "5.5": {
+              "n": 3,
+              "within_half_band": 1.0,
+              "average_bias": -0.16666666666666666,
+              "reference_within_half_band": 1.0
+            },
+            "6.0": {
+              "n": 7,
+              "within_half_band": 0.8571428571428571,
+              "average_bias": -0.21428571428571427,
+              "reference_within_half_band": 1.0
+            },
+            "6.5": {
+              "n": 5,
+              "within_half_band": 0.8,
+              "average_bias": -0.7,
+              "reference_within_half_band": 1.0
+            },
+            "7.0": {
+              "n": 3,
+              "within_half_band": 0.3333333333333333,
+              "average_bias": -1.0,
+              "reference_within_half_band": 0.0
+            },
+            "7.5": {
+              "n": 2,
+              "within_half_band": 0.5,
+              "average_bias": -0.5,
+              "reference_within_half_band": 0.0
+            }
+          },
+          "per_criterion": "not available: no criterion labels yet"
+        },
+        {
+          "within_half_band": 0.8260869565217391,
+          "exact_match": 0.17391304347826086,
+          "qwk": 0.7509902297332981,
+          "average_bias": -0.3695652173913043,
+          "per_band": {
+            "3.5": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": 0.5,
+              "reference_within_half_band": 0.0
+            },
+            "4.0": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": 0.0,
+              "reference_within_half_band": 0.0
+            },
+            "5.0": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": -0.5,
+              "reference_within_half_band": 0.0
+            },
+            "5.5": {
+              "n": 3,
+              "within_half_band": 1.0,
+              "average_bias": -0.16666666666666666,
+              "reference_within_half_band": 1.0
+            },
+            "6.0": {
+              "n": 7,
+              "within_half_band": 0.8571428571428571,
+              "average_bias": -0.21428571428571427,
+              "reference_within_half_band": 1.0
+            },
+            "6.5": {
+              "n": 5,
+              "within_half_band": 0.8,
+              "average_bias": -0.7,
+              "reference_within_half_band": 1.0
+            },
+            "7.0": {
+              "n": 3,
+              "within_half_band": 0.6666666666666666,
+              "average_bias": -0.6666666666666666,
+              "reference_within_half_band": 0.0
+            },
+            "7.5": {
+              "n": 2,
+              "within_half_band": 0.5,
+              "average_bias": -0.5,
+              "reference_within_half_band": 0.0
+            }
+          },
+          "per_criterion": "not available: no criterion labels yet"
+        }
+      ]
+    },
+    "tune": {
+      "n_essays": 6,
+      "n_failed": 0,
+      "n_runs": 2,
+      "consistency": 0.6666666666666666,
+      "consistency_per_criterion": {
+        "TR_TA": 0.8333333333333334,
+        "CC": 1.0,
+        "LR": 1.0,
+        "GRA": 0.8333333333333334
+      },
+      "reference": {
+        "constant_band": 6.0,
+        "within_half_band": 0.5,
+        "exact_match": 0.3333333333333333,
+        "qwk": 0.0,
+        "average_bias": 0.0
+      },
+      "band_coverage": {
+        "4.0": 0,
+        "4.5": 1,
+        "5.0": 0,
+        "5.5": 1,
+        "6.0": 2,
+        "6.5": 0,
+        "7.0": 2,
+        "7.5": 0,
+        "8.0": 0,
+        "8.5": 0,
+        "9.0": 0
+      },
+      "band_coverage_outside_4_9": 0,
+      "runs": [
+        {
+          "within_half_band": 0.8333333333333334,
+          "exact_match": 0.6666666666666666,
+          "qwk": 0.88,
+          "average_bias": -0.08333333333333333,
+          "per_band": {
+            "4.5": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": 0.5,
+              "reference_within_half_band": 0.0
+            },
+            "5.5": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": 0.0,
+              "reference_within_half_band": 1.0
+            },
+            "6.0": {
+              "n": 2,
+              "within_half_band": 1.0,
+              "average_bias": 0.0,
+              "reference_within_half_band": 1.0
+            },
+            "7.0": {
+              "n": 2,
+              "within_half_band": 0.5,
+              "average_bias": -0.5,
+              "reference_within_half_band": 0.0
+            }
+          },
+          "per_criterion": "not available: no criterion labels yet"
+        },
+        {
+          "within_half_band": 0.8333333333333334,
+          "exact_match": 0.6666666666666666,
+          "qwk": 0.88,
+          "average_bias": -0.08333333333333333,
+          "per_band": {
+            "4.5": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": 0.5,
+              "reference_within_half_band": 0.0
+            },
+            "5.5": {
+              "n": 1,
+              "within_half_band": 1.0,
+              "average_bias": 0.0,
+              "reference_within_half_band": 1.0
+            },
+            "6.0": {
+              "n": 2,
+              "within_half_band": 1.0,
+              "average_bias": 0.0,
+              "reference_within_half_band": 1.0
+            },
+            "7.0": {
+              "n": 2,
+              "within_half_band": 0.5,
+              "average_bias": -0.5,
+              "reference_within_half_band": 0.0
+            }
+          },
+          "per_criterion": "not available: no criterion labels yet"
+        }
+      ]
+    }
+  },
+  "scorecard_qwen_pilot_books": {
+    "n_essays": 9,
+    "n_failed": 0,
+    "n_runs": 2,
+    "consistency": 0.6666666666666666,
+    "consistency_per_criterion": {
+      "TR_TA": 0.8888888888888888,
+      "CC": 0.7777777777777778,
+      "LR": 0.7777777777777778,
+      "GRA": 0.8888888888888888
+    },
+    "reference": {
+      "constant_band": 6.0,
+      "within_half_band": 0.7777777777777778,
+      "exact_match": 0.4444444444444444,
+      "qwk": 0.0,
+      "average_bias": -0.16666666666666666
+    },
+    "band_coverage": {
+      "4.0": 0,
+      "4.5": 0,
+      "5.0": 0,
+      "5.5": 2,
+      "6.0": 4,
+      "6.5": 1,
+      "7.0": 2,
+      "7.5": 0,
+      "8.0": 0,
+      "8.5": 0,
+      "9.0": 0
+    },
+    "band_coverage_outside_4_9": 0,
+    "runs": [
+      {
+        "within_half_band": 0.7777777777777778,
+        "exact_match": 0.1111111111111111,
+        "qwk": 0.12195121951219512,
+        "average_bias": -0.4444444444444444,
+        "per_band": {
+          "5.5": {
+            "n": 2,
+            "within_half_band": 1.0,
+            "average_bias": 0.0,
+            "reference_within_half_band": 1.0
+          },
+          "6.0": {
+            "n": 4,
+            "within_half_band": 1.0,
+            "average_bias": -0.125,
+            "reference_within_half_band": 1.0
+          },
+          "6.5": {
+            "n": 1,
+            "within_half_band": 0.0,
+            "average_bias": -1.5,
+            "reference_within_half_band": 1.0
+          },
+          "7.0": {
+            "n": 2,
+            "within_half_band": 0.5,
+            "average_bias": -1.0,
+            "reference_within_half_band": 0.0
+          }
+        },
+        "per_criterion": "not available: no criterion labels yet"
+      },
+      {
+        "within_half_band": 0.8888888888888888,
+        "exact_match": 0.1111111111111111,
+        "qwk": 0.3846153846153846,
+        "average_bias": -0.3333333333333333,
+        "per_band": {
+          "5.5": {
+            "n": 2,
+            "within_half_band": 1.0,
+            "average_bias": 0.0,
+            "reference_within_half_band": 1.0
+          },
+          "6.0": {
+            "n": 4,
+            "within_half_band": 1.0,
+            "average_bias": -0.125,
+            "reference_within_half_band": 1.0
+          },
+          "6.5": {
+            "n": 1,
+            "within_half_band": 0.0,
+            "average_bias": -1.5,
+            "reference_within_half_band": 1.0
+          },
+          "7.0": {
+            "n": 2,
+            "within_half_band": 1.0,
+            "average_bias": -0.5,
+            "reference_within_half_band": 0.0
+          }
+        },
+        "per_criterion": "not available: no criterion labels yet"
+      }
+    ]
+  },
+  "differences": [
+    {
+      "n": 29,
+      "exact": 9,
+      "off_half": 14,
+      "off_1_or_more": 6,
+      "average_difference": -0.3275862068965517,
+      "average_absolute_difference": 0.5,
+      "too_high": 5,
+      "too_low": 15
+    },
+    {
+      "n": 29,
+      "exact": 8,
+      "off_half": 16,
+      "off_1_or_more": 5,
+      "average_difference": -0.3103448275862069,
+      "average_absolute_difference": 0.4827586206896552,
+      "too_high": 5,
+      "too_low": 16
+    }
+  ],
+  "model_answer_check": {
+    "n_answers": 9,
+    "n_failed": 0,
+    "flag_below": 7.0,
+    "n_flagged": 0,
+    "lowest_band": 7.0,
+    "average_band": 8.0
+  },
+  "grading_file": "claude_grading_20261029-1317.xlsx"
+}
