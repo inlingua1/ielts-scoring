@@ -8,6 +8,7 @@
 - It declares the "sample" runtime capability for live AI. Check capabilities before changing any live-AI code.
 - The MVP needs its own backend (hosted scoring model, real accounts). The artifact cannot host a trained model.
 - This brief + the prototype are the source of truth; the build notes are the history. If they conflict, ask me.
+- 29 Oct 2026: testing whether Claude can mark Writing accurately with the rubric and examples (no training) before building the app. See "MVP scoring plan".
 - FOCUS NOW: Writing, Listening, Reading. Speaking (scoring and review) comes later.
 
 ## How to work with me
@@ -91,6 +92,8 @@
   9. Feedback layer: explains the score in the rubric's wording with evidence from the essay; teachers review a sample before learners see it.
      Feedback must: cover ALL 4 criteria for the task's rubric; be written so learners understand it and know what to do next (band + evidence from essay, what's missing for the next band, 1–2 actions incl. structure/paragraphing/linking under C&C, a rewritten example from their own essay); then suggest a practice question of the same task type/topic.
   10. Pilot; teachers check a share of live scores; corrections become new training data.
+- CHANGE OF DIRECTION (29 Oct 2026): first find out whether Claude can already mark accurately enough with the rubric and a few marked examples (no training), before anyone builds the real app. Tested with Claude Code on the owner's subscription; the real app would need the paid API or a hosted model. Colab/Qwen notebooks kept, unused.
+  - First result (29 Cambridge train + tune essays, bands 3.5–7.5, 2 runs, Opus 5.5 with 6 examples): within half a band of the examiner 79–83%, exact 28–31%, QWK 0.72–0.76 (always guessing 6.0: 62% within, QWK 0). Same overall band on both runs for 27 of 29. Marks about a third of a band too low on average, most at 6.5–7.5; never more than half a band too high. Model answers all 7.0 or above. Feedback useful but usually too long. Verdict: promising, not proven. Limits: small sample, nothing at 8+, Cambridge samples may be in Claude's training data, overall bands only. Summary: docs/claude-grading-summary.md.
 - Small language model: a candidate for SCORING, NOT decided. Evidence: fine-tuned small models have beaten larger untuned models on essay scoring; prompting alone gave only moderate agreement with IELTS examiners. Decide on our own test results.
 - Scores are shown as estimates, never as official IELTS scores.
 
@@ -154,5 +157,5 @@
 ## Next steps (start here)
 1. Resolve the open questions above, starting with per-criterion labels.
 2. Prepare the data (steps 1–5 of the MVP scoring plan).
-3. Run the baseline before any fine-tuning.
+3. Baseline: Claude with rubric + examples has been run once (29 Oct 2026, see MVP scoring plan). Next: teacher review of the biggest misses, fix under-marking of strong essays and feedback length (re-check on tune only), then test on our own students' essays double-marked by teachers on all four criteria. The test set is run once, at the end.
 4. For prototype changes: read the v8 artifact, ask me what to change, update the same artifact, then list what changed (v9).

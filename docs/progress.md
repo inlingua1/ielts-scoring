@@ -101,3 +101,32 @@
 1. Process the remaining books the same way: Cambridge 2016, 2017, 2019, 2008 and 2018 (PDFs to be added to raw\).
 2. After those: re-split the data (by question_id) and run the Colab pilot again.
 3. Cambridge 2025 (5 essays) is still not marked checked.
+
+## 29 Oct 2026: session 6
+
+### Change of direction
+Before anyone builds the real app, test whether Claude can already mark like an IELTS examiner when given the band descriptors and a few marked examples: no training. The run uses Claude Code on Jamie's subscription (claude -p). The Colab/Qwen notebooks stay in the repo, unused.
+
+### Done
+- Cambridge 2025 (5 essays) marked checked in essays_cambridge_checked.xlsx as "Jamie 26 Oct 2026" (the date Jamie checked the .txt files, session 1). All 53 rows are now checked.
+- Split checked: every essay gets its set from its question_id (src/shared/split.py), so nothing needed assigning. Candidate essays: train 29 (14 Task 1, 15 Task 2), tune 6 (2, 4), test 8 (not opened). Model answers: train 8, tune 1, test 1.
+- Examples chosen (train only, bands 5.0-7.0, Jamie 29 Oct 2026): Task 1 C2024A-Test4-Task1 (5.0), C2022A-Test1-Task1 (6.0), C2024A-Test3-Task1 (6.5); Task 2 C2015A-Test4-Task2 (5.5), C2020A-Test2-Task2 (6.0), C2025A-Test2-Task2 (7.0). Each example goes in the prompt with its essay, band and the examiner's comment (labelled as the examiner's explanation of the band). They are not graded.
+- src/writing/claude_cli_grader.py: grades each essay in its own fresh claude -p session, started in an empty temp folder outside the project. Settings: model claude-opus-5-5, effort high, no tools, --safe-mode (no CLAUDE.md, memory, skills, hooks or plugins), no MCP, session not saved, Claude/Anthropic environment variables removed. A session gets only the rubric + examples (system prompt) and the essay's task type, question, VISUAL notes and text: no essay ID, band or comment. A probe session confirmed no tools, files or project context. The only extra context Claude Code adds is the account email and basic environment details (temp folder, Windows, date). Bands missing or wrong = failed; feedback not 2-3 sentences = warning only. Can resume after a usage limit. Prompts saved to clean\claude_grading_prompts\ (version cli-v1).
+- baseline_scorer.system_prompt() has an optional feedback line (off by default: the original prompts are unchanged).
+- Run 29 Oct 2026 (claude_grading_20261029-1317.xlsx in clean\): 29 candidate essays (23 train, 6 tune) + 9 model answers, x 2 runs = 76 sessions in about 5 minutes, 0 failed, 65 feedback warnings (usually 4-6 sentences). API-equivalent cost $2.16 (subscription usage, not charged).
+- src/writing/compare_claude_grading.py opens the examiner bands only after grading. Results (run 1 | run 2):
+  - Exact 9 | 8; within half a band 23 (79%) | 24 (83%); off by 1 band or more 6 | 5 (largest 1.5, all too low).
+  - Average difference -0.33 | -0.31 (too harsh), most at 7.0 (-0.8 | -0.6), 6.5 (-0.7) and 7.5 (-0.5).
+  - QWK 0.72 | 0.76. Reference (always 6.0): within half a band 62%, exact 31%, QWK 0.
+  - Consistency: same 4 bands 76%; same overall band 27 of 29 (others differ by 0.5 and 1.0).
+  - Qwen pilot for comparison (12 train essays, no examples): within 83%, exact 25%, QWK 0.45, consistency 100%. Claude on the 9 of those essays not used as examples: within 78%, exact 11%, QWK 0.12 (too few essays to judge).
+  - Model answer check: 0 of 9 below 7.0 (lowest 7.0, average 8.0).
+  - Biggest differences for teacher review: C2022A-Test2-Task1 (examiner 7.5, Claude 6.0 | 6.0), C2025A-Test1-Task2 (6.5, 5.0 | 5.0), C2020A-Test1-Task1 (6.0, 5.0 | 5.0).
+- Summary for the supervisor: docs/claude-grading-summary.md.
+
+### Next session
+1. Teachers look at the 3 biggest differences and a sample of Claude's feedback.
+2. Fix the under-marking at 6.5-7.5 (e.g. add a 7.0+ Task 1 example; train has none, so this may need a new book) and the feedback length. Re-check on the tune set only, under a new prompt version.
+3. Plan the own-student test: consent, two teachers marking the same essays on all four criteria.
+4. Process Cambridge 2010 and 2013 (already in raw\, not yet parsed) and the other remaining books, aiming for bands 8+ and below 5.
+5. Price the API option for the real app (this test ran at about 3 US cents per marking at API prices).

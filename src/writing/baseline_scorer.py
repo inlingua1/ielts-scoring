@@ -45,12 +45,17 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
+FEEDBACK_LINE = (
+    "\nAlso return \"feedback\": 2 or 3 sentences written to the candidate, in plain English, that they could act on "
+    "to raise their score. Base it on the weakest criteria. Do not mention band numbers.")
+
 TASK_NAMES = {"T1_ACADEMIC": "Academic Writing Task 1", "T1_GT": "General Training Writing Task 1",
               "T2": "Writing Task 2"}
 
 
-def system_prompt(task_type, descriptors):
-    """Same text for every essay of one task type, so it can be cached."""
+def system_prompt(task_type, descriptors, feedback=False):
+    """Same text for every essay of one task type, so it can be cached.
+    feedback=True also asks for 2-3 sentences of feedback (claude_cli_grader.py); False keeps the original prompt."""
     task1 = task_type != "T2"
     module = "Academic" if task_type == "T1_ACADEMIC" else "General Training"
     task_rules = (
@@ -72,7 +77,7 @@ How to rate:
 - The response is reproduced exactly as the candidate wrote it, including spelling, grammar and punctuation errors and paragraph breaks. These are the candidate's own and are part of what you rate.
 {task_rules}
 
-Return JSON with four integers: TR_TA (Task {"Achievement" if task1 else "Response"}), CC (Coherence & Cohesion), LR (Lexical Resource), GRA (Grammatical Range & Accuracy).
+Return JSON with four integers: TR_TA (Task {"Achievement" if task1 else "Response"}), CC (Coherence & Cohesion), LR (Lexical Resource), GRA (Grammatical Range & Accuracy).{FEEDBACK_LINE if feedback else ""}
 
 OFFICIAL BAND DESCRIPTORS: WRITING TASK {1 if task1 else 2}
 
