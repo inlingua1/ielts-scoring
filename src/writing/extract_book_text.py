@@ -92,10 +92,11 @@ def inside(obj, box):
 def extract_page(page, tesseract, tmp):
     """Returns (label, text) for one page."""
     pw, ph = float(page.width), float(page.height)
+    px0, ptop, px1, pbottom = page.bbox   # usually (0, 0, pw, ph), but some PDFs start above 0
     words = page.extract_words()
     boxes = []
     for im in page.images:
-        box = (max(im["x0"], 0), max(im["top"], 0), min(im["x1"], pw), min(im["bottom"], ph))
+        box = (max(im["x0"], px0), max(im["top"], ptop), min(im["x1"], px1), min(im["bottom"], pbottom))
         if box[2] - box[0] < MIN_IMAGE_SHARE[0] * pw or box[3] - box[1] < MIN_IMAGE_SHARE[1] * ph:
             continue
         if sum(inside(w, box) for w in words) > MAX_WORDS_BEHIND_IMAGE:
@@ -103,8 +104,8 @@ def extract_page(page, tesseract, tmp):
         boxes.append(box)
 
     if not words and not boxes:     # nothing selectable and no image objects: OCR the whole page
-        boxes = [(0, 0, pw, ph)]
-    whole = boxes == [(0, 0, pw, ph)] or (len(boxes) == 1 and
+        boxes = [tuple(page.bbox)]
+    whole = boxes == [tuple(page.bbox)] or (len(boxes) == 1 and
                                           (boxes[0][2] - boxes[0][0]) * (boxes[0][3] - boxes[0][1]) > 0.8 * pw * ph)
 
     pieces = text_lines(page, boxes)

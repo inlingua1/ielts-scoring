@@ -34,10 +34,10 @@ from dotenv import load_dotenv
 PAGE_RE = re.compile(r"^===== PAGE (\d+) \| (.*) =====$")
 OCR_MARK_RE = re.compile(r"^--- OCR (start|end) ---$")
 ANSWER_HEAD_RE = re.compile(r"^\s*TEST\s*(\d+)\s*[,.]?\s*WRITING\s+TASK\s*([12])\b", re.I)
-TASK_HEAD_RE = re.compile(r"^\s*WRITING\s+TASK\s*([12])\s*$", re.I)
+TASK_HEAD_RE = re.compile(r"^\s*WRITING\s+TASK\s*([12])\S?\s*$", re.I)    # \S?: OCR noise, e.g. "TASK 14" (Cambridge 2010)
 TEST_HEAD_RE = re.compile(r"^\s*Test\s+(\d)\s*$", re.I)
-SPEND_RE = re.compile(r"^\s*You should spend about", re.I)
-WRITE_LEAST_RE = re.compile(r"Write at least \d+ words\.?\s*$", re.I)
+SPEND_RE = re.compile(r"^[\W_]*You should spend about", re.I)    # OCR may add a stray mark
+WRITE_LEAST_RE = re.compile(r"(Write at least \d+ words\.?)\s*[\W_]{0,3}\s*$", re.I)   # OCR may add a stray mark
 BAND_RE = re.compile(r"achieved\s+a\s+Band\s+\d(?:\.\d)?", re.I)
 MODEL_RE = re.compile(r"model has been prepared by an examiner", re.I)
 COMMENT_INLINE_RE = re.compile(r"(Here (?:is the examiner'?s comment|are comments from another examiner)\s*:?)", re.I)
@@ -140,7 +140,10 @@ def find_questions(lines, fix):
             text = ""
         else:
             breaks = []
-            text = as_paragraphs(tidy(block[s + 1:e + 1], breaks, where))
+            q = block[s + 1:e + 1]
+            ln, pg, last = q[-1]
+            q[-1] = (ln, pg, last[:WRITE_LEAST_RE.search(last).end(1)])
+            text = as_paragraphs(tidy(q, breaks, where))
             fix.extend(m for _, m in breaks)
         if (test, task) in qs:
             fix.append(f"{where}: Test {test} Task {task} found twice; the second one was used")
@@ -158,7 +161,7 @@ def find_answers(lines, fix):
         test, task = int(hm.group(1)), hm.group(2)
         where = f"Answer Test {test} Task {task} (page {page}, extracted line {n})"
         rest = t[hm.end():].strip()
-        if rest:
+        if rest and not JUNK_RE.match(rest):    # a watermark next to the heading is fine
             fix.append(f"{where}: extra text after the heading on the same line; check")
         end = heads[k + 1] if k + 1 < len(heads) else len(lines)
         breaks = []
