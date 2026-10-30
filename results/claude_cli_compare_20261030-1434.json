@@ -1,0 +1,137 @@
+{
+  "old": {
+    "file": "claude_grading_20261029-1317.xlsx",
+    "settings": {
+      "date": "2026-10-29T13:17:23",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "claude_code_version": "2.1.312 (Claude Code)",
+      "prompt_version": "cli-v1",
+      "prompt_sha256": "{\"T1_ACADEMIC\": \"19c792ca9316\", \"T2\": \"d9720b5cfa36\"}",
+      "examples": "{\"T1_ACADEMIC\": [\"C2024A-Test4-Task1\", \"C2022A-Test1-Task1\", \"C2024A-Test3-Task1\"], \"T2\": [\"C2015A-Test4-Task2\", \"C2020A-Test2-Task2\", \"C2025A-Test2-Task2\"]}",
+      "runs": 2,
+      "data_file": "clean/essays_cambridge.xlsx",
+      "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
+      "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, --system-prompt-file, --no-session-persistence, Claude/Anthropic env vars removed"
+    }
+  },
+  "new": {
+    "file": "claude_grading_20261030-1426.xlsx",
+    "settings": {
+      "date": "2026-10-30T14:26:28",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "claude_code_version": "2.1.312 (Claude Code)",
+      "prompt_version": "cli-v3-school",
+      "prompt_sha256": "{\"T1_ACADEMIC\": \"87f20b864b6f\", \"T2\": \"cb3b6295b64f\"}",
+      "examples_set": "school",
+      "examples": "{\"T1_ACADEMIC\": [\"band 4.5\", \"band 5.5\", \"band 7.0\", \"band 8.0\"], \"T2\": [\"band 4.0\", \"band 5.5\", \"band 7.0\", \"band 8.0\"]}",
+      "runs": 2,
+      "data_file": "clean/essays_cambridge.xlsx",
+      "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
+      "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, --system-prompt-file, --no-session-persistence, Claude/Anthropic env vars removed"
+    }
+  },
+  "same_essays": {
+    "n": 29,
+    "per_run": {
+      "cli-v1 20261029-1317 run 1": {
+        "n": 29,
+        "exact": 9,
+        "within_half": 23,
+        "off_1_or_more": 6,
+        "average_difference": -0.3275862068965517,
+        "n_high": 12,
+        "bias_high": -0.7083333333333334,
+        "qwk": 0.7155284101425134
+      },
+      "cli-v1 20261029-1317 run 2": {
+        "n": 29,
+        "exact": 8,
+        "within_half": 24,
+        "off_1_or_more": 5,
+        "average_difference": -0.3103448275862069,
+        "n_high": 12,
+        "bias_high": -0.625,
+        "qwk": 0.7592926741248647
+      },
+      "cli-v3-school 20261030-1426 run 1": {
+        "n": 29,
+        "exact": 8,
+        "within_half": 22,
+        "off_1_or_more": 7,
+        "average_difference": -0.3103448275862069,
+        "n_high": 12,
+        "bias_high": -0.7083333333333334,
+        "qwk": 0.7278960664020209
+      },
+      "cli-v3-school 20261030-1426 run 2": {
+        "n": 29,
+        "exact": 11,
+        "within_half": 22,
+        "off_1_or_more": 7,
+        "average_difference": -0.3448275862068966,
+        "n_high": 12,
+        "bias_high": -0.75,
+        "qwk": 0.7120264803236485
+      }
+    },
+    "consistency": {
+      "cli-v1 20261029-1317": {
+        "n": 29,
+        "same": 22
+      },
+      "cli-v3-school 20261030-1426": {
+        "n": 29,
+        "same": 20
+      }
+    }
+  },
+  "former_cambridge_examples": {
+    "n": 6,
+    "per_run": [
+      {
+        "n": 6,
+        "exact": 4,
+        "within_half": 5,
+        "off_1_or_more": 1,
+        "average_difference": -0.08333333333333333,
+        "n_high": 2,
+        "bias_high": -0.5,
+        "qwk": 0.7058823529411764
+      },
+      {
+        "n": 6,
+        "exact": 2,
+        "within_half": 5,
+        "off_1_or_more": 1,
+        "average_difference": -0.08333333333333333,
+        "n_high": 2,
+        "bias_high": -0.5,
+        "qwk": 0.6666666666666667
+      }
+    ],
+    "consistency": {
+      "n": 6,
+      "same": 3
+    }
+  },
+  "model_answer_check": {
+    "cli-v1 20261029-1317": {
+      "n_answers": 9,
+      "n_failed": 0,
+      "flag_below": 7.0,
+      "n_flagged": 0,
+      "lowest_band": 7.0,
+      "average_band": 8.0
+    },
+    "cli-v3-school 20261030-1426": {
+      "n_answers": 9,
+      "n_failed": 0,
+      "flag_below": 7.0,
+      "n_flagged": 0,
+      "lowest_band": 7.0,
+      "average_band": 8.0
+    }
+  }
+}

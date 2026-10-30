@@ -51,7 +51,7 @@ from dotenv import load_dotenv
 
 from baseline_scorer import ROOT, TASK_NAMES, system_prompt, user_prompt
 from descriptors import load_descriptors
-from school_examples import CRITERIA as SCHOOL_CRITERIA, usable_examples
+from school_examples import usable_examples
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "shared" can be imported
 from shared.scorecard import CRITERIA, task_band  # noqa: E402
@@ -59,7 +59,7 @@ from shared.split import split_of  # noqa: E402
 
 MODEL = "claude-opus-5-5"  # fixed model version, saved with the results
 EFFORT = "high"
-PROMPT_VERSION = "cli-v2"  # change when the prompt wording changes; the example set is saved with it
+PROMPT_VERSION = "cli-v3"  # change when the prompt wording changes; the example set is saved with it
 RUNS = 2
 TIMEOUT_S = 600
 
@@ -99,7 +99,7 @@ def clean_env():
 
 
 def examples_block(task_type, examples, marker):
-    """examples: rows with the user_prompt fields plus overall_band, explanation and criteria ({} if not given).
+    """examples: rows with the user_prompt fields plus overall_band and explanation.
     marker: "examiner" (Cambridge) or "teacher" (school)."""
     who = "IELTS examiners" if marker == "examiner" else "experienced IELTS teachers"
     parts = [
@@ -107,14 +107,12 @@ def examples_block(task_type, examples, marker):
         f"Below are {len(examples)} responses to other {TASK_NAMES[task_type]} questions. Each shows the band "
         f"{'an IELTS examiner' if marker == 'examiner' else 'a teacher'} gave it and the {marker}'s explanation of "
         "that band. Use them only to calibrate how you apply the descriptors: they are not the response you are "
-        "rating. Where no criterion bands are shown, the marker gave one overall band for the task.",
+        "rating. The marker gave one overall band for the task, not separate criterion bands.",
     ]
     for i, r in enumerate(examples, start=1):
-        crit = "".join(f"<{c}>{r.criteria[c]}</{c}>" for c in CRITERIA) if r.criteria else ""
         parts.append(f"<example number=\"{i}\">\n{user_prompt(r)}\n\n"
                      f"<{marker}_overall_band>{r.overall_band:.1f}</{marker}_overall_band>\n\n"
-                     + (f"<{marker}_criterion_bands>{crit}</{marker}_criterion_bands>\n\n" if crit else "")
-                     + f"<{marker}_explanation_of_band>\n{r.explanation}\n</{marker}_explanation_of_band>\n"
+                     f"<{marker}_explanation_of_band>\n{r.explanation}\n</{marker}_explanation_of_band>\n"
                      f"</example>")
     return "\n\n".join(parts)
 
@@ -231,7 +229,7 @@ def load_examples(data, df, example_set):
         ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]]
         rows = df.set_index("essay_id").loc[ids].reset_index()
         assert (rows.split == "train").all() and (rows.script_type == "CANDIDATE").all()
-        rows = rows.assign(explanation=rows.examiner_comment, criteria=[{}] * len(rows))
+        rows = rows.assign(explanation=rows.examiner_comment)
         by_id = {r.essay_id: r for r in rows.itertuples()}
         return {t: [by_id[e] for e in CAMBRIDGE_EXAMPLES[t]] for t in TASK_TYPES}, "examiner", CAMBRIDGE_EXAMPLES
     school = usable_examples(data)  # exits if any file is incomplete
@@ -239,9 +237,7 @@ def load_examples(data, df, example_set):
     for t in TASK_TYPES:
         rows = pd.DataFrame([{"task_type": t, "question_text": v["QUESTION"], "task1_visual_notes": v["VISUAL"],
                               "word_count": v["word_count"], "essay_text": v["ESSAY"],
-                              "overall_band": v["OVERALL_BAND"], "explanation": v["TEACHER_EXPLANATION"],
-                              "criteria": ({c: int(v[k]) for c, k in zip(CRITERIA, SCHOOL_CRITERIA)}
-                                           if all(v[k] for k in SCHOOL_CRITERIA) else {})}
+                              "overall_band": v["OVERALL_BAND"], "explanation": v["TEACHER_EXPLANATION"]}
                              for v in school[t]])
         out[t] = list(rows.itertuples())
     return out, "teacher", {t: [f"band {r.overall_band:.1f}" for r in out[t]] for t in TASK_TYPES}

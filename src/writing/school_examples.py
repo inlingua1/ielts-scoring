@@ -7,6 +7,7 @@ Files whose names start with "_" are not examples and are skipped.
 Run this file to check the folder before a grading run:
     python src/writing/school_examples.py            # report per task: bands covered, missing or incomplete fields
     python src/writing/school_examples.py --setup    # create the folder with the template and instructions
+                                                     # (--setup --overwrite replaces old copies of both)
 """
 import argparse
 import os
@@ -19,24 +20,18 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = "examples_school"
 TASK_TYPES = ("T1_ACADEMIC", "T2")
-CRITERIA = ("TR_TA", "CC", "LR", "GRA")
 SOURCES = ("TEACHER_WRITTEN", "STUDENT_WITH_CONSENT")
 TARGET_BANDS = (4.0, 5.5, 7.0, 8.0)  # 4 per task, at about these bands
 NEAR = 0.5                           # "about": a band within this of a target counts for it
 
 # One-line fields ("NAME: value") and text sections (a "NAME:" line, then the text up to the next section)
-FIELDS = ("TASK_TYPE", "OVERALL_BAND") + CRITERIA + ("MARKED_BY", "SOURCE")
+FIELDS = ("TASK_TYPE", "OVERALL_BAND", "SOURCE")
 SECTIONS = ("QUESTION", "VISUAL", "ESSAY", "TEACHER_EXPLANATION")
 PLACEHOLDER_RE = re.compile(r"<[^<>\n]{3,}>")  # template hints like <write the question here>
 
 TEMPLATE = """\
 TASK_TYPE: <T1_ACADEMIC or T2>
 OVERALL_BAND: <0-9 in half bands, e.g. 5.5>
-TR_TA: <optional: whole band 0-9 for Task Achievement (Task 1) or Task Response (Task 2)>
-CC: <optional: whole band 0-9>
-LR: <optional: whole band 0-9>
-GRA: <optional: whole band 0-9>
-MARKED_BY: <teacher's name or initials>
 SOURCE: <TEACHER_WRITTEN or STUDENT_WITH_CONSENT>
 
 QUESTION:
@@ -72,9 +67,6 @@ ONE FILE PER ESSAY
 THE FIELDS
 - TASK_TYPE: T1_ACADEMIC or T2.
 - OVERALL_BAND: the band for this task, 0-9 in half bands (e.g. 6.5).
-- TR_TA, CC, LR, GRA: optional. If you give one, give all four, as whole bands 0-9.
-  Leave them empty (e.g. "CC:") if the essay was marked with an overall band only.
-- MARKED_BY: who marked it.
 - SOURCE: TEACHER_WRITTEN (a teacher wrote it to show the band) or STUDENT_WITH_CONSENT
   (a real student's essay, used with the student's written consent).
 - QUESTION: the full question as the student saw it.
@@ -85,8 +77,7 @@ THE FIELDS
 - TEACHER_EXPLANATION: why the essay gets this band, using the descriptors' terms.
 
 NAMES REMOVED
-No student names, teacher names inside the essay, class names or anything else that identifies
-a student. MARKED_BY is the only name in the file.
+No student names, teacher names, class names or anything else that identifies a student.
 
 DO NOT USE
 Essays from Cambridge books or other published material, or any essay in the test set.
@@ -136,14 +127,6 @@ def read_example(path):
     except ValueError:
         problems.append("OVERALL_BAND missing or not 0-9 in half bands")
         values["OVERALL_BAND"] = None
-    given = [c for c in CRITERIA if values.get(c)]
-    if given and len(given) < 4:
-        problems.append(f"criterion bands: give all four or none (missing {', '.join(c for c in CRITERIA if c not in given)})")
-    for c in given:
-        if not re.fullmatch(r"\d", values[c]):
-            problems.append(f"{c} is not a whole band 0-9")
-    if not values.get("MARKED_BY"):
-        problems.append("MARKED_BY missing")
     if values.get("SOURCE") not in SOURCES:
         problems.append(f"SOURCE missing or not one of {', '.join(SOURCES)}")
     for s in ("QUESTION", "ESSAY", "TEACHER_EXPLANATION"):
@@ -185,16 +168,16 @@ def usable_examples(data_dir):
     return out
 
 
-def setup(data_dir):
+def setup(data_dir, overwrite=False):
     f = folder(data_dir)
     f.mkdir(exist_ok=True)
     for name, text in (("_TEMPLATE.txt", TEMPLATE), ("_INSTRUCTIONS.txt", INSTRUCTIONS)):
         p = f / name
-        if p.exists():
+        if p.exists() and not overwrite:
             print(f"kept (already there): {p}")
         else:
+            print(f"{'replaced' if p.exists() else 'created'}: {p}")
             p.write_text(text, encoding="utf-8")
-            print(f"created: {p}")
 
 
 def report(data_dir):
@@ -211,8 +194,7 @@ def report(data_dir):
             near = [b for b in ok if abs(b - target) <= NEAR]
             print(f"  about {target:.1f}: {', '.join(f'{b:.1f}' for b in near) if near else 'MISSING'}")
         for n, (v, _) in files.items():
-            crit = "criterion bands given" if all(v.get(c) for c in CRITERIA) else "overall band only"
-            print(f"  {n}: band {v['OVERALL_BAND']}, {v['word_count']} words, {crit}, {v.get('SOURCE') or '?'}")
+            print(f"  {n}: band {v['OVERALL_BAND']}, {v['word_count']} words, {v.get('SOURCE') or '?'}")
     print()
     problems = {n: p for n, (_, p) in found.items() if p}
     if problems:
@@ -228,9 +210,10 @@ def main():
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
     ap.add_argument("--setup", action="store_true", help="create the folder with the template and instructions")
+    ap.add_argument("--overwrite", action="store_true", help="with --setup: replace the template and instructions")
     args = ap.parse_args()
     data_dir = os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env")
-    setup(data_dir) if args.setup else report(data_dir)
+    setup(data_dir, args.overwrite) if args.setup else report(data_dir)
 
 
 if __name__ == "__main__":

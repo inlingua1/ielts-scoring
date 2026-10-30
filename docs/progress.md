@@ -137,8 +137,38 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 - Example essays are now a setting: `claude_cli_grader.py --examples school | cambridge | none` (required). The school's own marked essays replace the 6 Cambridge examples; the Cambridge set is kept only for comparison, and "none" is rubric only. Prompt version cli-v2 (the example set is saved with each run). With school or none, the 6 Cambridge essays are graded again (35 candidate essays instead of 29).
 - Saved grading prompts deleted (DATA_DIR\clean\claude_grading_prompts\, they held Cambridge essay text). The grader no longer saves prompts for --examples cambridge.
 - DATA_DIR\examples_school\ created with _TEMPLATE.txt and _INSTRUCTIONS.txt. Target: 4 per task at about bands 4, 5.5, 7 and 8. Check with `python src/writing/school_examples.py`; the grader won't use the school set until every file passes.
-- Cambridge 2010 and 2013 extracted and proofread (candidate essays only; corrections not yet applied, waiting for Jamie's check). Both books have Band 8 essays. Their model answers are printed on a grey screen that OCR can't read.
+- School examples added: 8 student essays used with consent. Task 1 at bands 4.5, 5.5, 7.0 and 8.0; Task 2 at bands 4.0, 5.5, 7.0 and 8.0. All pass the check.
+- The example format was simplified. Each file now has only TASK_TYPE, OVERALL_BAND and SOURCE plus the four sections. MARKED_BY and the optional criterion bands (TR_TA, CC, LR, GRA) were removed. The grader prompt now says each example has one overall band, so the prompt version is now cli-v3.
+- New script src/writing/compare_claude_runs.py. It compares two grading runs side by side on the essays graded in both, shows the 6 former Cambridge examples separately, and gives the model-answer check for each run.
+
+### 30 Oct 2026: school examples compared with Cambridge examples
+- Run claude_grading_20261030-1426.xlsx (--examples school, cli-v3):
+  - 35 candidate essays and 9 model answers, 2 runs each: 88 sessions, 0 failed.
+  - 75 feedback warnings (longer than 2-3 sentences).
+  - API-equivalent cost $2.39.
+- Compared with the 29 Oct run (Cambridge examples, cli-v1) on the same 29 essays, results/claude_cli_compare_20261030-1434.json. Each cell shows run 1 | run 2:
+
+  | | 29 Oct (Cambridge) | 30 Oct (school) |
+  |---|---|---|
+  | Exact match | 9 \| 8 | 8 \| 11 |
+  | Within 0.5 band | 23 \| 24 (79% \| 83%) | 22 \| 22 (76%) |
+  | 1 band or more off | 6 \| 5 | 7 \| 7 |
+  | Average difference | -0.33 \| -0.31 | -0.31 \| -0.34 |
+  | Bias at 6.5 and above (12 essays) | -0.71 \| -0.62 | -0.71 \| -0.75 |
+  | QWK | 0.72 \| 0.76 | 0.73 \| 0.71 |
+  | Consistency (same 4 bands) | 22 of 29 (76%) | 20 of 29 (69%) |
+
+- The 6 former Cambridge examples were graded for the first time:
+  - 5 of 6 within half a band in each run, average difference -0.08.
+  - The one big miss: C2025A-Test2-Task2, examiner 7.0, Claude 6.0 in both runs.
+  - Same bands on both runs: 3 of 6.
+- Model-answer check: 0 of 9 below 7.0 in either run (lowest 7.0, average 8.0).
+- **Conclusion:**
+  - The school examples perform about the same as the Cambridge examples. Every difference is 1-2 essays, within run-to-run variation.
+  - Under-marking at 6.5 and above (about -0.7) persists whichever examples are used.
 
 ### Next session
-1. Teachers fill in the school examples; run the check.
-2. Jamie checks the 2010/2013 corrections lists and decides on their model answers; then apply, parse and commit.
+1. Fix the under-marking at 6.5 and above. Changing the examples didn't help, so look at how the prompt applies the descriptors at bands 7 and above. Re-check on the tune set only, under a new prompt version.
+2. Fix the feedback length (most feedback is 4-7 sentences, not 2-3).
+3. Redo Cambridge 2010 and 2013 (the data was deleted by accident).
+
