@@ -105,7 +105,8 @@ def main():
             ("Ref: within half a band", lambda c: pct(c["reference"]["within_half_band"])),
             ("Ref: exact match", lambda c: pct(c["reference"]["exact_match"]))]
     cols = [("Claude, all", card), ("Claude, Qwen's books", overlap), ("Qwen pilot", qwen)]
-    print("\n=== Side by side (Qwen pilot: 12 train essays from 2023-2025, 3 of them now Claude's examples) ===")
+    note = ", 3 of them Claude's examples" if settings.get("examples_set", "cambridge") == "cambridge" else ""
+    print(f"\n=== Side by side (Qwen pilot: 12 train essays from 2023-2025{note}) ===")
     print(f"{'':<28}" + "".join(f"{n:>22}" for n, _ in cols))
     for label, f in rows:
         print(f"{label:<28}" + "".join(f"{f(c):>22}" for _, c in cols))

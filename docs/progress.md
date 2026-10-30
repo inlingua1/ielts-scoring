@@ -130,3 +130,15 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 3. Plan the own-student test: consent, two teachers marking the same essays on all four criteria.
 4. Process Cambridge 2010 and 2013 (already in raw\, not yet parsed) and the other remaining books, aiming for bands 8+ and below 5.
 5. Price the API option for the real app (this test ran at about 3 US cents per marking at API prices).
+
+## 30 Oct 2026: session 7
+
+### Done
+- Example essays are now a setting: `claude_cli_grader.py --examples school | cambridge | none` (required). The school's own marked essays replace the 6 Cambridge examples; the Cambridge set is kept only for comparison, and "none" is rubric only. Prompt version cli-v2 (the example set is saved with each run). With school or none, the 6 Cambridge essays are graded again (35 candidate essays instead of 29).
+- Saved grading prompts deleted (DATA_DIR\clean\claude_grading_prompts\, they held Cambridge essay text). The grader no longer saves prompts for --examples cambridge.
+- DATA_DIR\examples_school\ created with _TEMPLATE.txt and _INSTRUCTIONS.txt. Target: 4 per task at about bands 4, 5.5, 7 and 8. Check with `python src/writing/school_examples.py`; the grader won't use the school set until every file passes.
+- Cambridge 2010 and 2013 extracted and proofread (candidate essays only; corrections not yet applied, waiting for Jamie's check). Both books have Band 8 essays. Their model answers are printed on a grey screen that OCR can't read.
+
+### Next session
+1. Teachers fill in the school examples; run the check.
+2. Jamie checks the 2010/2013 corrections lists and decides on their model answers; then apply, parse and commit.

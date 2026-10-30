@@ -4,25 +4,32 @@ per essay per run, started in an empty temporary folder outside the project.
 
 Each session sees only:
   - system prompt: the rubric for its task type (baseline_scorer.system_prompt, with a feedback line) followed by
-    the example essays for that task type, each with its examiner band and the examiner's explanation of the band;
+    the example essays for that task type (the --examples setting), each with its band and the marker's explanation;
   - user message: the task type, question, VISUAL description (Task 1) and essay text of the one essay.
 No tools, no MCP servers, no CLAUDE.md, memory, skills, hooks or plugins (--safe-mode), no session saved, and the
 Claude/Anthropic environment variables of the calling session removed. The essay ID is not sent.
 
-Grades train + tune candidate essays (minus the examples) and the train + tune examiner model answers, twice each.
+Example sets (--examples, required):
+    school     the school's own marked essays in DATA_DIR/examples_school/ (check them with school_examples.py)
+    cambridge  the 6 Cambridge essays chosen on 29 Oct 2026 (kept for comparison; they are then not graded)
+    none       rubric only
+
+Grades train + tune candidate essays (minus any Cambridge examples) and the train + tune examiner model answers,
+twice each.
 The test set is dropped as soon as the spreadsheet is read. The examiner bands of graded essays are never used here:
 compare_claude_grading.py reads them only after grading is finished.
 
 Writes to DATA_DIR/clean/ (never into the repository):
     claude_grading_<stamp>_sessions.jsonl  one line per session, written as each finishes (used to resume)
     claude_grading_<stamp>.xlsx            one row per essay, when every session is done
-    claude_grading_prompts/                the exact system prompts sent, for checking
+    claude_grading_prompts/                the exact system prompts sent, for checking (not for --examples cambridge,
+                                           so no Cambridge text is saved)
 
 Run from the project folder, with (.venv) active:
-    python src/writing/claude_cli_grader.py --dry-run         # builds the prompts, prints the plan: no sessions
-    python src/writing/claude_cli_grader.py --probe           # one isolation check session (no essay)
-    python src/writing/claude_cli_grader.py                   # the full grading run
-    python src/writing/claude_cli_grader.py --resume <stamp>  # carry on after a stop (e.g. usage limit)
+    python src/writing/claude_cli_grader.py --examples school --dry-run         # builds the prompts, prints the plan
+    python src/writing/claude_cli_grader.py --probe                             # one isolation check session (no essay)
+    python src/writing/claude_cli_grader.py --examples school                   # the full grading run
+    python src/writing/claude_cli_grader.py --examples school --resume <stamp>  # carry on after a stop (usage limit)
 """
 import argparse
 import hashlib
@@ -44,6 +51,7 @@ from dotenv import load_dotenv
 
 from baseline_scorer import ROOT, TASK_NAMES, system_prompt, user_prompt
 from descriptors import load_descriptors
+from school_examples import CRITERIA as SCHOOL_CRITERIA, usable_examples
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "shared" can be imported
 from shared.scorecard import CRITERIA, task_band  # noqa: E402
@@ -51,12 +59,14 @@ from shared.split import split_of  # noqa: E402
 
 MODEL = "claude-opus-5-5"  # fixed model version, saved with the results
 EFFORT = "high"
-PROMPT_VERSION = "cli-v1"  # change when the prompt wording or the examples change
+PROMPT_VERSION = "cli-v2"  # change when the prompt wording changes; the example set is saved with it
 RUNS = 2
 TIMEOUT_S = 600
 
-# Chosen by Jamie, 29 Oct 2026: train set only, bands 5.0-7.0, low / mid / high per task type
-EXAMPLES = {
+EXAMPLE_SETS = ("school", "cambridge", "none")
+TASK_TYPES = ("T1_ACADEMIC", "T2")
+# --examples cambridge only (for comparison). Chosen by Jamie, 29 Oct 2026: train set, bands 5.0-7.0
+CAMBRIDGE_EXAMPLES = {
     "T1_ACADEMIC": ["C2024A-Test4-Task1", "C2022A-Test1-Task1", "C2024A-Test3-Task1"],
     "T2": ["C2015A-Test4-Task2", "C2020A-Test2-Task2", "C2025A-Test2-Task2"],
 }
@@ -88,24 +98,30 @@ def clean_env():
             if not k.upper().startswith(("CLAUDE", "ANTHROPIC", "MCP_")) and k.upper() != "DATA_DIR"}
 
 
-def examples_block(examples):
+def examples_block(task_type, examples, marker):
+    """examples: rows with the user_prompt fields plus overall_band, explanation and criteria ({} if not given).
+    marker: "examiner" (Cambridge) or "teacher" (school)."""
+    who = "IELTS examiners" if marker == "examiner" else "experienced IELTS teachers"
     parts = [
-        "EXAMPLE RESPONSES MARKED BY IELTS EXAMINERS",
-        f"Below are {len(examples)} responses to other {TASK_NAMES[examples.iloc[0].task_type]} questions. Each shows "
-        "the band an IELTS examiner gave it and the examiner's explanation of that band. Use them only to calibrate "
-        "how you apply the descriptors: they are not the response you are rating. The examiner gave one overall "
-        "band for the task, not a band per criterion.",
+        f"EXAMPLE RESPONSES MARKED BY {who.upper()}",
+        f"Below are {len(examples)} responses to other {TASK_NAMES[task_type]} questions. Each shows the band "
+        f"{'an IELTS examiner' if marker == 'examiner' else 'a teacher'} gave it and the {marker}'s explanation of "
+        "that band. Use them only to calibrate how you apply the descriptors: they are not the response you are "
+        "rating. Where no criterion bands are shown, the marker gave one overall band for the task.",
     ]
-    for i, r in enumerate(examples.itertuples(), start=1):
+    for i, r in enumerate(examples, start=1):
+        crit = "".join(f"<{c}>{r.criteria[c]}</{c}>" for c in CRITERIA) if r.criteria else ""
         parts.append(f"<example number=\"{i}\">\n{user_prompt(r)}\n\n"
-                     f"<examiner_overall_band>{r.overall_band:.1f}</examiner_overall_band>\n\n"
-                     f"<examiner_explanation_of_band>\n{r.examiner_comment}\n</examiner_explanation_of_band>\n"
+                     f"<{marker}_overall_band>{r.overall_band:.1f}</{marker}_overall_band>\n\n"
+                     + (f"<{marker}_criterion_bands>{crit}</{marker}_criterion_bands>\n\n" if crit else "")
+                     + f"<{marker}_explanation_of_band>\n{r.explanation}\n</{marker}_explanation_of_band>\n"
                      f"</example>")
     return "\n\n".join(parts)
 
 
-def grading_prompt(task_type, descriptors, examples):
-    return system_prompt(task_type, descriptors, feedback=True) + "\n\n" + examples_block(examples)
+def grading_prompt(task_type, descriptors, examples, marker):
+    rubric = system_prompt(task_type, descriptors, feedback=True)
+    return rubric + "\n\n" + examples_block(task_type, examples, marker) if examples else rubric
 
 
 def user_message(row):
@@ -207,21 +223,43 @@ def probe(claude):
         print("stderr:", proc.stderr[:500])
 
 
-def load_essays(data):
-    """(graded essays: input columns only, examples per task type). The test set is dropped first."""
+def load_examples(data, df, example_set):
+    """({task type: [example rows]}, marker, description saved with the results)."""
+    if example_set == "none":
+        return {t: [] for t in TASK_TYPES}, None, "none"
+    if example_set == "cambridge":
+        ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]]
+        rows = df.set_index("essay_id").loc[ids].reset_index()
+        assert (rows.split == "train").all() and (rows.script_type == "CANDIDATE").all()
+        rows = rows.assign(explanation=rows.examiner_comment, criteria=[{}] * len(rows))
+        by_id = {r.essay_id: r for r in rows.itertuples()}
+        return {t: [by_id[e] for e in CAMBRIDGE_EXAMPLES[t]] for t in TASK_TYPES}, "examiner", CAMBRIDGE_EXAMPLES
+    school = usable_examples(data)  # exits if any file is incomplete
+    out = {}
+    for t in TASK_TYPES:
+        rows = pd.DataFrame([{"task_type": t, "question_text": v["QUESTION"], "task1_visual_notes": v["VISUAL"],
+                              "word_count": v["word_count"], "essay_text": v["ESSAY"],
+                              "overall_band": v["OVERALL_BAND"], "explanation": v["TEACHER_EXPLANATION"],
+                              "criteria": ({c: int(v[k]) for c, k in zip(CRITERIA, SCHOOL_CRITERIA)}
+                                           if all(v[k] for k in SCHOOL_CRITERIA) else {})}
+                             for v in school[t]])
+        out[t] = list(rows.itertuples())
+    return out, "teacher", {t: [f"band {r.overall_band:.1f}" for r in out[t]] for t in TASK_TYPES}
+
+
+def load_essays(data, example_set):
+    """(graded essays: input columns only, examples per task type, marker, examples description).
+    The test set is dropped first."""
     df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx")
     df["split"] = df.question_id.map(split_of)
     df = df[df.split.isin(["train", "tune"])].copy()  # never the test set
     df["task1_visual_notes"] = df.task1_visual_notes.fillna("")
-    example_ids = [e for ids in EXAMPLES.values() for e in ids]
-    examples = df.set_index("essay_id").loc[example_ids].reset_index()
-    assert (examples.split == "train").all() and (examples.script_type == "CANDIDATE").all()
-    examples = {t: examples[examples.essay_id.isin(ids)].set_index("essay_id").loc[ids].reset_index()
-                for t, ids in EXAMPLES.items()}
-    graded = df[~df.essay_id.isin(example_ids) & df.task_type.isin(EXAMPLES)
+    examples, marker, described = load_examples(data, df, example_set)
+    example_ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]] if example_set == "cambridge" else []
+    graded = df[~df.essay_id.isin(example_ids) & df.task_type.isin(TASK_TYPES)
                 & ((df.script_type == "MODEL_ANSWER") | ((df.script_type == "CANDIDATE") & df.overall_band.notna()))]
     graded = graded.sort_values(["script_type", "essay_id"])[["essay_id", "split", "script_type"] + INPUT_FIELDS]
-    return graded.reset_index(drop=True), examples
+    return graded.reset_index(drop=True), examples, marker, described
 
 
 def write_spreadsheet(path, graded, sessions, settings):
@@ -237,7 +275,7 @@ def write_spreadsheet(path, graded, sessions, settings):
             row[f"run{run}_warning"] = s["warning"]
         for run in range(1, RUNS + 1):
             row[f"run{run}_feedback"] = sessions[(r.essay_id, run)]["feedback"]
-        row.update(model=MODEL, effort=EFFORT, date=settings["date"][:10], prompt_version=PROMPT_VERSION,
+        row.update(model=MODEL, effort=EFFORT, date=settings["date"][:10], prompt_version=settings["prompt_version"],
                    prompt_sha256=settings["prompt_sha256"][r.task_type])
         rows.append(row)
     with pd.ExcelWriter(path) as xl:
@@ -253,7 +291,12 @@ def main():
     ap.add_argument("--probe", action="store_true", help="run one isolation check session (no essay) and stop")
     ap.add_argument("--resume", metavar="STAMP", help="carry on an earlier run, e.g. 20261029-1500")
     ap.add_argument("--workers", type=int, default=3, help="sessions at the same time")
+    ap.add_argument("--examples", choices=EXAMPLE_SETS,
+                    help="example essays in the prompt: school (DATA_DIR/examples_school), cambridge (for comparison) "
+                         "or none (rubric only)")
     args = ap.parse_args()
+    if not args.probe and not args.examples:
+        ap.error("choose the example set: --examples school, --examples cambridge or --examples none")
 
     claude = find_claude()
     version = subprocess.run([claude, "--version"], capture_output=True, text=True).stdout.strip()
@@ -261,25 +304,28 @@ def main():
         return probe(claude)
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
-    graded, examples = load_essays(data)
+    graded, examples, marker, described = load_essays(data, args.examples)
+    version_name = f"{PROMPT_VERSION}-{args.examples}"
     descriptors = load_descriptors(data / "reference" / "ielts_writing_band_descriptors.pdf")
-    prompts = {t: grading_prompt(t, descriptors, examples[t]) for t in EXAMPLES}
+    prompts = {t: grading_prompt(t, descriptors, examples[t], marker) for t in TASK_TYPES}
     prompt_dir = data / "clean" / "claude_grading_prompts"
-    prompt_dir.mkdir(exist_ok=True)
-    for t, text in prompts.items():
-        (prompt_dir / f"{PROMPT_VERSION}_{t}.txt").write_text(text, encoding="utf-8")
+    if args.examples != "cambridge":  # never save Cambridge essay text again
+        prompt_dir.mkdir(exist_ok=True)
+        for t, text in prompts.items():
+            (prompt_dir / f"{version_name}_{t}.txt").write_text(text, encoding="utf-8")
     sha = {t: hashlib.sha256(s.encode()).hexdigest()[:12] for t, s in prompts.items()}
 
     counts = graded.groupby(["script_type", "split", "task_type"]).size()
     print(f"Claude Code {version}: {claude}")
     print(f"Essays to grade:\n{counts.to_string()}")
     print(f"Sessions: {len(graded)} essays x {RUNS} runs = {len(graded) * RUNS}, {args.workers} at a time")
+    print(f"Examples ({args.examples}): " + "; ".join(f"{t} {len(examples[t])}" for t in TASK_TYPES))
     for t, text in prompts.items():
-        print(f"System prompt {t}: {len(text)} characters (about {len(text) // 4} tokens), sha {sha[t]}, "
-              f"saved to {prompt_dir / f'{PROMPT_VERSION}_{t}.txt'}")
+        saved = f"saved to {prompt_dir / f'{version_name}_{t}.txt'}" if args.examples != "cambridge" else "not saved"
+        print(f"System prompt {t}: {len(text)} characters (about {len(text) // 4} tokens), sha {sha[t]}, {saved}")
     avg_msg = graded.apply(lambda r: len(user_message(r)), axis=1).mean()
     print(f"Average essay message: {avg_msg:.0f} characters (about {avg_msg / 4:.0f} tokens)")
-    example_cmd = command("claude", f"<temp folder>\\{PROMPT_VERSION}_T2.txt")
+    example_cmd = command("claude", f"<temp folder>\\{version_name}_T2.txt")
     print("Command per session (run in a new empty temp folder, essay message on stdin):\n  "
           + subprocess.list2cmdline(example_cmd))
     if args.dry_run:
@@ -294,15 +340,17 @@ def main():
             s = json.loads(line)
             if "settings" in s:
                 settings = s["settings"]
-                if settings["prompt_sha256"] != sha or settings["model"] != MODEL:
+                if (settings["prompt_sha256"] != sha or settings["model"] != MODEL
+                        or settings.get("examples_set") != args.examples):
                     sys.exit("The prompts or model changed since this run started: start a new run instead.")
             else:
                 sessions[(s["essay_id"], s["run"])] = s
         print(f"Resuming {stamp}: {len(sessions)} sessions already done")
     else:
         settings = {"date": datetime.now().isoformat(timespec="seconds"), "model": MODEL, "effort": EFFORT,
-                    "claude_code_version": version, "prompt_version": PROMPT_VERSION, "prompt_sha256": sha,
-                    "examples": EXAMPLES, "runs": RUNS, "data_file": "clean/essays_cambridge.xlsx",
+                    "claude_code_version": version, "prompt_version": version_name, "prompt_sha256": sha,
+                    "examples_set": args.examples, "examples": described, "runs": RUNS,
+                    "data_file": "clean/essays_cambridge.xlsx",
                     "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
                     "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, "
                                  "--system-prompt-file, --no-session-persistence, Claude/Anthropic env vars removed"}
@@ -312,7 +360,7 @@ def main():
     tmp_prompts = Path(tempfile.mkdtemp(prefix="ielts-prompt-"))  # outside the project and DATA_DIR
     prompt_files = {}
     for t, text in prompts.items():
-        prompt_files[t] = tmp_prompts / f"{PROMPT_VERSION}_{t}.txt"
+        prompt_files[t] = tmp_prompts / f"{version_name}_{t}.txt"
         prompt_files[t].write_text(text, encoding="utf-8")
 
     lock, stop = threading.Lock(), threading.Event()
@@ -344,7 +392,7 @@ def main():
                 list(pool.map(grade, todo))
             if stop.is_set():
                 sys.exit(f"\nStopped. Finished sessions are saved. Carry on later with: "
-                         f"python src/writing/claude_cli_grader.py --resume {stamp}")
+                         f"python src/writing/claude_cli_grader.py --examples {args.examples} --resume {stamp}")
     finally:
         shutil.rmtree(tmp_prompts, ignore_errors=True)
 
