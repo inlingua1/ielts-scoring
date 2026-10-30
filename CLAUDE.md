@@ -35,4 +35,3 @@ Targets: same essay -> same bands on repeat runs; share within half a band of th
 - docs/project-brief.md: the product, decisions made, open questions and the MVP scoring plan. Read it at the start of new work.
 - docs/build-phases.md: the seven build phases, their tasks, tests and gates.
 - Band descriptors (the official rubric): DATA_DIR/reference/ (Writing updated May 2023; Speaking). Use these as the source of truth for scoring rules.
-- Format examples for transcribed Cambridge samples: DATA_DIR/examples/.
