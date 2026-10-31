@@ -211,3 +211,25 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 2. Under-marking at 6.5 and above: look at how bands 7+ are applied; re-check on tune only, under a new prompt version.
 3. Put proto-v2 into the prototype artifact (read the live artifact first, then update the same one).
 4. Redo Cambridge 2010 and 2013.
+
+
+## 31 Oct 2026: session 9 (grader experiments, A: baseline)
+
+### Done
+- Experiment log started: docs/experiments.md (rules, order, one row per variant).
+- **Order changed (Jamie, 31 Oct 2026):** A, then C (evidence before score), G (one grading per criterion), B, D, E, F, to target the flat scoring first.
+- claude_cli_grader.py:
+  - `--message-format` sends the prompt as the shared prototype page (v10) does: instructions at the start of the user message, a closing "reply with only the JSON" line, no enforced output format. The JSON is taken from the first "{" to the last "}".
+  - `--prompt-file` for named variant files; the original prototype_grader_prompt.json is never changed.
+  - Failed sessions now keep the raw answer text.
+- compare_claude_runs.py works on one run too, and adds cost per grading, essays per examiner band, and "half-band essays graded flat".
+- **Flat scoring check on the 31 Oct proto-v2 run:**
+  - The grader gave all four criteria the same band on 15 and 14 of 29 essays.
+  - It graded 8 and 7 of the 13 half-band essays flat. All of these lost at least a half band, and 5 of them are 6.5 essays.
+  - Where an examiner comment names a clearly weaker or stronger criterion (14 essays), the grader showed it on 5, partly on 3, and not on 6. A weaker Task Response was usually caught; weaker grammar mostly wasn't.
+- **Experiment A:** run claude_grading_20261031-1250, 88 sessions.
+  - It stopped once at the 5-hour usage limit and was resumed. 85 ok, 3 failed (no readable JSON), $6.90 API-equivalent.
+  - It matches the 31 Oct proto-v2 result within run-to-run variation. See docs/experiments.md.
+
+### Next session
+1. Jamie decides on A, then C (evidence before score).

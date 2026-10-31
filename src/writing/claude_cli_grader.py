@@ -16,6 +16,12 @@ Example sets (--examples, required):
     prototype  the prototype's own prompt, exactly as saved in DATA_DIR/clean/prototype_grader_prompt.json by
                build_prototype_prompt.py (system prompts, message template, output format with feedback per criterion)
 
+--message-format (with --examples prototype) sends the prompt the way the shared prototype page does: the page can't
+set a system prompt, so the instructions open the user message, followed by the essay message and REPLY_LINE. There
+is no enforced output format: the JSON is taken from the first "{" to the last "}" of the answer, as the page does.
+The session gets a one-line neutral system prompt (MESSAGE_SYSTEM_PROMPT), since claude -p always has one.
+--prompt-file names a variant of the prototype file in DATA_DIR/clean (the original is never changed).
+
 Grades train + tune candidate essays (minus any Cambridge examples) and the train + tune examiner model answers,
 twice each. --without-former-examples also leaves out the 6 Cambridge examples with the other sets, so a run grades
 the same 29 essays as the 29 Oct 2026 run.
@@ -34,6 +40,7 @@ Run from the project folder, with (.venv) active:
     python src/writing/claude_cli_grader.py --examples school                   # the full grading run
     python src/writing/claude_cli_grader.py --examples school --resume <stamp>  # carry on after a stop (usage limit)
     python src/writing/claude_cli_grader.py --examples prototype --without-former-examples --workers 2
+    python src/writing/claude_cli_grader.py --examples prototype --message-format --workers 2  # as the page sends it
 """
 import argparse
 import hashlib
@@ -70,6 +77,9 @@ TIMEOUT_S = 600
 EXAMPLE_SETS = ("school", "cambridge", "none", "prototype")
 PROTOTYPE_FILE = "prototype_grader_prompt.json"
 FEEDBACK_PARTS = ("shows", "holds_back", "next_band")
+# --message-format: as the shared prototype page (v10) sends it
+REPLY_LINE = "\n\nReply with only the JSON object described under WHAT TO RETURN, with no other text."
+MESSAGE_SYSTEM_PROMPT = "You are Claude, an AI assistant made by Anthropic."
 TASK_TYPES = ("T1_ACADEMIC", "T2")
 # --examples cambridge only (for comparison). Chosen by Jamie, 29 Oct 2026: train set, bands 5.0-7.0
 CAMBRIDGE_EXAMPLES = {
@@ -136,12 +146,26 @@ def user_message(row, template=None):
     return f"<task_type>{TASK_NAMES[row.task_type]}</task_type>\n\n{user_prompt(row)}\n\nRate this response."
 
 
-def command(claude, prompt_file, schema=SCHEMA):
-    """The exact command for one session. The essay goes in on stdin."""
-    return [claude, "-p", "--model", MODEL, "--effort", EFFORT,
-            "--system-prompt-file", str(prompt_file),
+def command(claude, prompt_file, schema=SCHEMA, message_format=False):
+    """The exact command for one session. The essay goes in on stdin. With message_format the instructions are in
+    the message, so the system prompt is the neutral line and no output format is enforced."""
+    system = ["--system-prompt", MESSAGE_SYSTEM_PROMPT] if message_format else ["--system-prompt-file", str(prompt_file)]
+    return [claude, "-p", "--model", MODEL, "--effort", EFFORT, *system,
             "--tools", "", "--strict-mcp-config", "--safe-mode", "--disable-slash-commands",
-            "--no-session-persistence", "--output-format", "json", "--json-schema", json.dumps(schema)]
+            "--no-session-persistence", "--output-format", "json"] + (
+            [] if message_format else ["--json-schema", json.dumps(schema)])
+
+
+def parse_text_answer(text):
+    """The JSON object in a plain-text answer, taken as the prototype page does (first "{" to last "}")."""
+    text = str(text or "")
+    a, b = text.find("{"), text.rfind("}")
+    if a < 0 or b < a:
+        return None
+    try:
+        return json.loads(text[a:b + 1])
+    except json.JSONDecodeError:
+        return None
 
 
 def sentence_count(text):
@@ -153,6 +177,8 @@ def check_answer(out):
     """(bands dict, feedback, problem, warning). Only a problem with the bands fails the answer (problem != "");
     feedback that is missing or not 2-3 sentences is kept with a warning, so the bands are not lost."""
     answer = out.get("structured_output")
+    if answer is None and "structured_output" not in out:  # --message-format: no enforced format
+        answer = parse_text_answer(out.get("result"))
     if not isinstance(answer, dict):
         return None, None, "no structured answer", ""
     bands = {c: answer.get(c) for c in CRITERIA}
@@ -170,9 +196,10 @@ def check_answer(out):
     return bands, feedback, "", "" if 2 <= n <= 3 else f"feedback has {n} sentences, not 2-3"
 
 
-def run_session(claude, prompt_file, row, template=None, schema=SCHEMA):
+def run_session(claude, prompt_file, row, template=None, schema=SCHEMA, opening=None):
     """Returns a dict for the sessions log, or raises RuntimeError if the session itself broke (not a format
-    failure), so the run stops and can be resumed."""
+    failure), so the run stops and can be resumed. opening: the instructions, sent at the start of the message
+    (--message-format) instead of as the system prompt."""
     workdir = tempfile.mkdtemp(prefix="ielts-grade-")  # empty folder, outside the project
     started = time.time()
     try:
@@ -180,7 +207,10 @@ def run_session(claude, prompt_file, row, template=None, schema=SCHEMA):
             return {"status": "ok", "bands": {c: 1 for c in CRITERIA}, "problem": "", "warning": "",
                     "feedback": "Your answer is 20 words or fewer, so it is rated Band 1. Write a full answer to the task.",
                     "model_reported": None, "cost_usd": 0, "usage": {}, "seconds": 0}
-        proc = subprocess.run(command(claude, prompt_file, schema), input=user_message(row, template), cwd=workdir,
+        message = user_message(row, template)
+        if opening is not None:
+            message = opening + "\n\n" + message + REPLY_LINE
+        proc = subprocess.run(command(claude, prompt_file, schema, opening is not None), input=message, cwd=workdir,
                               env=clean_env(),
                               capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired:
@@ -202,7 +232,7 @@ def run_session(claude, prompt_file, row, template=None, schema=SCHEMA):
     if bands and MODEL not in reported:
         bands, feedback, problem, warning = None, None, f"answered by {reported}, not {MODEL}", ""
     return {"status": "ok" if bands else "failed", "bands": bands, "feedback": feedback, "problem": problem,
-            "warning": warning,
+            "warning": warning, "raw_answer": None if bands else out.get("result"),  # kept to see why it failed
             "model_reported": reported, "cost_usd": out.get("total_cost_usd"), "usage": out.get("usage", {}),
             "seconds": round(time.time() - started, 1)}
 
@@ -237,12 +267,12 @@ def probe(claude):
         print("stderr:", proc.stderr[:500])
 
 
-def load_examples(data, df, example_set):
+def load_examples(data, df, example_set, prompt_file=PROTOTYPE_FILE):
     """({task type: [example rows]}, marker, description saved with the results)."""
     if example_set == "none":
         return {t: [] for t in TASK_TYPES}, None, "none"
     if example_set == "prototype":  # the examples are already inside the prototype file's prompts
-        return {t: [] for t in TASK_TYPES}, None, load_prototype(data)["examples"]
+        return {t: [] for t in TASK_TYPES}, None, load_prototype(data, prompt_file)["examples"]
     if example_set == "cambridge":
         ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]]
         rows = df.set_index("essay_id").loc[ids].reset_index()
@@ -261,21 +291,21 @@ def load_examples(data, df, example_set):
     return out, "teacher", {t: [f"band {r.overall_band:.1f}" for r in out[t]] for t in TASK_TYPES}
 
 
-def load_prototype(data):
-    p = json.loads((data / "clean" / PROTOTYPE_FILE).read_text(encoding="utf-8"))
+def load_prototype(data, name=PROTOTYPE_FILE):
+    p = json.loads((data / "clean" / name).read_text(encoding="utf-8"))
     if (p["model"], p["effort"]) != (MODEL, EFFORT):
-        sys.exit(f"{PROTOTYPE_FILE} is for {p['model']} at effort {p['effort']}, but this grader runs {MODEL} at {EFFORT}.")
+        sys.exit(f"{name} is for {p['model']} at effort {p['effort']}, but this grader runs {MODEL} at {EFFORT}.")
     return p
 
 
-def load_essays(data, example_set, without_former_examples=False):
+def load_essays(data, example_set, without_former_examples=False, prompt_file=PROTOTYPE_FILE):
     """(graded essays: input columns only, examples per task type, marker, examples description).
     The test set is dropped first."""
     df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx")
     df["split"] = df.question_id.map(split_of)
     df = df[df.split.isin(["train", "tune"])].copy()  # never the test set
     df["task1_visual_notes"] = df.task1_visual_notes.fillna("")
-    examples, marker, described = load_examples(data, df, example_set)
+    examples, marker, described = load_examples(data, df, example_set, prompt_file)
     leave_out = example_set == "cambridge" or without_former_examples
     example_ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]] if leave_out else []
     graded = df[~df.essay_id.isin(example_ids) & df.task_type.isin(TASK_TYPES)
@@ -318,7 +348,14 @@ def main():
                          "none (rubric only) or prototype (the prototype's saved prompt file)")
     ap.add_argument("--without-former-examples", action="store_true",
                     help="leave out the 6 Cambridge examples of 29 Oct, to grade the same 29 essays as that run")
+    ap.add_argument("--message-format", action="store_true",
+                    help="with --examples prototype: send the instructions at the start of the message, as the "
+                         "shared prototype page does (no system prompt, no enforced output format)")
+    ap.add_argument("--prompt-file", default=PROTOTYPE_FILE,
+                    help=f"with --examples prototype: the prompt file in DATA_DIR/clean (default {PROTOTYPE_FILE})")
     args = ap.parse_args()
+    if (args.message_format or args.prompt_file != PROTOTYPE_FILE) and args.examples != "prototype":
+        ap.error("--message-format and --prompt-file go with --examples prototype")
     if not args.probe and not args.examples:
         ap.error("choose the example set: --examples school, --examples cambridge or --examples none")
 
@@ -328,10 +365,11 @@ def main():
         return probe(claude)
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
-    graded, examples, marker, described = load_essays(data, args.examples, args.without_former_examples)
+    graded, examples, marker, described = load_essays(data, args.examples, args.without_former_examples,
+                                                      args.prompt_file)
     templates, schema = {t: None for t in TASK_TYPES}, SCHEMA
     if args.examples == "prototype":  # use the saved file exactly, nothing rebuilt here
-        proto = load_prototype(data)
+        proto = load_prototype(data, args.prompt_file)
         version_name, prompts = proto["version"], proto["system_prompts"]
         templates, schema = proto["user_message_templates"], proto["output_schema"]
     else:
@@ -351,12 +389,12 @@ def main():
     print(f"Sessions: {len(graded)} essays x {RUNS} runs = {len(graded) * RUNS}, {args.workers} at a time")
     print(f"Examples ({args.examples}): {described}")
     for t, text in prompts.items():
-        saved = (f"from {data / 'clean' / PROTOTYPE_FILE}" if args.examples == "prototype" else
+        saved = (f"from {data / 'clean' / args.prompt_file}" if args.examples == "prototype" else
                  f"saved to {prompt_dir / f'{version_name}_{t}.txt'}" if args.examples != "cambridge" else "not saved")
         print(f"System prompt {t}: {len(text)} characters (about {len(text) // 4} tokens), sha {sha[t]}, {saved}")
     avg_msg = graded.apply(lambda r: len(user_message(r, templates[r.task_type])), axis=1).mean()
     print(f"Average essay message: {avg_msg:.0f} characters (about {avg_msg / 4:.0f} tokens)")
-    example_cmd = command("claude", f"<temp folder>\\{version_name}_T2.txt", schema)
+    example_cmd = command("claude", f"<temp folder>\\{version_name}_T2.txt", schema, args.message_format)
     print("Command per session (run in a new empty temp folder, essay message on stdin):\n  "
           + subprocess.list2cmdline(example_cmd))
     if args.dry_run:
@@ -372,7 +410,8 @@ def main():
             if "settings" in s:
                 settings = s["settings"]
                 if (settings["prompt_sha256"] != sha or settings["model"] != MODEL
-                        or settings.get("examples_set") != args.examples):
+                        or settings.get("examples_set") != args.examples
+                        or settings.get("message_format", False) != args.message_format):
                     sys.exit("The prompts or model changed since this run started: start a new run instead.")
             else:
                 sessions[(s["essay_id"], s["run"])] = s
@@ -382,6 +421,8 @@ def main():
                     "claude_code_version": version, "prompt_version": version_name, "prompt_sha256": sha,
                     "examples_set": args.examples, "examples": described, "runs": RUNS,
                     "without_former_examples": args.without_former_examples,
+                    "prompt_file": args.prompt_file if args.examples == "prototype" else None,
+                    "message_format": args.message_format,
                     "data_file": "clean/essays_cambridge.xlsx",
                     "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
                     "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, "
@@ -402,7 +443,8 @@ def main():
         if stop.is_set():
             return
         try:
-            s = run_session(claude, prompt_files[r.task_type], r, templates[r.task_type], schema)
+            s = run_session(claude, prompt_files[r.task_type], r, templates[r.task_type], schema,
+                            prompts[r.task_type] if args.message_format else None)
         except RuntimeError as e:
             stop.set()
             print(f"  STOPPED at {r.essay_id} run {run}: {e}")
@@ -426,6 +468,8 @@ def main():
                 sys.exit(f"\nStopped. Finished sessions are saved. Carry on later with: "
                          f"python src/writing/claude_cli_grader.py --examples {args.examples}"
                          + (" --without-former-examples" if args.without_former_examples else "")
+                         + (" --message-format" if args.message_format else "")
+                         + (f" --prompt-file {args.prompt_file}" if args.prompt_file != PROTOTYPE_FILE else "")
                          + f" --workers {args.workers} --resume {stamp}")
     finally:
         shutil.rmtree(tmp_prompts, ignore_errors=True)
