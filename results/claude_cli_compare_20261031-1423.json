@@ -1,0 +1,187 @@
+{
+  "runs": [
+    {
+      "file": "claude_grading_20261031-1250.xlsx",
+      "label": "proto-v2 20261031-1250",
+      "settings": {
+        "date": "2026-10-31T12:50:21",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "claude_code_version": "2.1.312 (Claude Code)",
+        "prompt_version": "proto-v2",
+        "prompt_sha256": "{\"T1_ACADEMIC\": \"2b09c7321456\", \"T2\": \"a3fa83f7a0bf\"}",
+        "examples_set": "prototype",
+        "examples": "{\"T1_ACADEMIC\": [\"band 4.5\", \"band 5.5\", \"band 7.0\", \"band 8.0\"], \"T2\": [\"band 4.0\", \"band 5.5\", \"band 7.0\", \"band 8.0\"]}",
+        "runs": 2,
+        "without_former_examples": false,
+        "prompt_file": "prototype_grader_prompt.json",
+        "message_format": true,
+        "data_file": "clean/essays_cambridge.xlsx",
+        "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
+        "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, --system-prompt-file, --no-session-persistence, Claude/Anthropic env vars removed"
+      }
+    },
+    {
+      "file": "claude_grading_20261031-1359.xlsx",
+      "label": "proto-v2-C-evidence 20261031-1359",
+      "settings": {
+        "date": "2026-10-31T13:59:33",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "claude_code_version": "2.1.312 (Claude Code)",
+        "prompt_version": "proto-v2-C-evidence",
+        "prompt_sha256": "{\"T1_ACADEMIC\": \"32b8870d3fec\", \"T2\": \"d4731f9609a9\"}",
+        "examples_set": "prototype",
+        "examples": "{\"T1_ACADEMIC\": [\"band 4.5\", \"band 5.5\", \"band 7.0\", \"band 8.0\"], \"T2\": [\"band 4.0\", \"band 5.5\", \"band 7.0\", \"band 8.0\"]}",
+        "runs": 2,
+        "without_former_examples": false,
+        "prompt_file": "prototype_grader_prompt_C-evidence.json",
+        "message_format": true,
+        "data_file": "clean/essays_cambridge.xlsx",
+        "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
+        "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, --system-prompt-file, --no-session-persistence, Claude/Anthropic env vars removed"
+      }
+    }
+  ],
+  "same_essays": {
+    "n": 32,
+    "per_run": {
+      "proto-v2 20261031-1250 run 1": {
+        "n": 32,
+        "exact": 10,
+        "within_half": 27,
+        "off_1_or_more": 5,
+        "average_difference": -0.1875,
+        "n_high": 13,
+        "bias_high": -0.5384615384615384,
+        "qwk": 0.7588805166846071,
+        "cost_usd": 5.216928000000001,
+        "half_band_flat": 7
+      },
+      "proto-v2 20261031-1250 run 2": {
+        "n": 32,
+        "exact": 10,
+        "within_half": 25,
+        "off_1_or_more": 7,
+        "average_difference": -0.171875,
+        "n_high": 13,
+        "bias_high": -0.5769230769230769,
+        "qwk": 0.7067773167358229,
+        "cost_usd": 1.6849773999999995,
+        "half_band_flat": 7
+      },
+      "proto-v2-C-evidence 20261031-1359 run 1": {
+        "n": 32,
+        "exact": 10,
+        "within_half": 25,
+        "off_1_or_more": 7,
+        "average_difference": -0.125,
+        "n_high": 13,
+        "bias_high": -0.5,
+        "qwk": 0.7248298101039055,
+        "cost_usd": 6.588356,
+        "half_band_flat": 6
+      },
+      "proto-v2-C-evidence 20261031-1359 run 2": {
+        "n": 32,
+        "exact": 12,
+        "within_half": 27,
+        "off_1_or_more": 5,
+        "average_difference": -0.109375,
+        "n_high": 13,
+        "bias_high": -0.46153846153846156,
+        "qwk": 0.7878787878787878,
+        "cost_usd": 3.0589509999999995,
+        "half_band_flat": 5
+      }
+    },
+    "consistency": {
+      "proto-v2 20261031-1250": {
+        "n": 32,
+        "same": 22
+      },
+      "proto-v2-C-evidence 20261031-1359": {
+        "n": 32,
+        "same": 22
+      }
+    }
+  },
+  "former_cambridge_examples": {
+    "proto-v2 20261031-1250": {
+      "n": 6,
+      "per_run": [
+        {
+          "n": 5,
+          "exact": 3,
+          "within_half": 4,
+          "off_1_or_more": 1,
+          "average_difference": -0.1,
+          "n_high": 2,
+          "bias_high": -0.5,
+          "qwk": 0.3902439024390245
+        },
+        {
+          "n": 5,
+          "exact": 3,
+          "within_half": 3,
+          "off_1_or_more": 2,
+          "average_difference": 0.0,
+          "n_high": 2,
+          "bias_high": -0.5,
+          "qwk": 0.23076923076923084
+        }
+      ],
+      "consistency": {
+        "n": 5,
+        "same": 4
+      }
+    },
+    "proto-v2-C-evidence 20261031-1359": {
+      "n": 6,
+      "per_run": [
+        {
+          "n": 6,
+          "exact": 3,
+          "within_half": 4,
+          "off_1_or_more": 2,
+          "average_difference": 0.08333333333333333,
+          "n_high": 2,
+          "bias_high": -0.5,
+          "qwk": 0.5263157894736843
+        },
+        {
+          "n": 6,
+          "exact": 3,
+          "within_half": 4,
+          "off_1_or_more": 2,
+          "average_difference": 0.08333333333333333,
+          "n_high": 2,
+          "bias_high": -0.5,
+          "qwk": 0.5263157894736843
+        }
+      ],
+      "consistency": {
+        "n": 6,
+        "same": 6
+      }
+    }
+  },
+  "model_answer_check": {
+    "proto-v2 20261031-1250": {
+      "n_answers": 9,
+      "n_failed": 0,
+      "flag_below": 7.0,
+      "n_flagged": 0,
+      "lowest_band": 7.0,
+      "average_band": 8.06
+    },
+    "proto-v2-C-evidence 20261031-1359": {
+      "n_answers": 9,
+      "n_failed": 0,
+      "flag_below": 7.0,
+      "n_flagged": 0,
+      "lowest_band": 7.0,
+      "average_band": 8.17
+    }
+  }
+}
