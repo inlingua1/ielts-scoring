@@ -1,16 +1,16 @@
 """
-Compare two finished claude_cli_grader.py runs side by side on the same essays (a fair comparison).
+Compare two or more finished claude_cli_grader.py runs side by side on the same essays (a fair comparison).
 
-  - Same essays: the candidate essays graded in both runs, old run next to new run.
+  - Same essays: the candidate essays graded in every run, each run's grading next to the others.
   - Former Cambridge examples: the 6 essays that were examples in the cli-v1 run (so not graded there),
-    shown separately with the new run's bands.
-  - Model answer check for both runs.
+    shown separately for each run that graded them.
+  - Model answer check for every run.
 
-Per run: exact, within half a band, off by 1 band or more, average difference, bias at 6.5 and above, QWK;
-consistency (same 4 bands on both runs) per grading file.
+Per grading: exact, within half a band, off by 1 band or more, average difference, bias at 6.5 and above, QWK;
+consistency (same 4 bands on both gradings) per run file.
 
-Run from the project folder, with (.venv) active:
-    python src/writing/compare_claude_runs.py "<DATA_DIR>/clean/claude_grading_<old>.xlsx" "<DATA_DIR>/clean/claude_grading_<new>.xlsx"
+Run from the project folder, with (.venv) active (oldest run first):
+    python src/writing/compare_claude_runs.py "<DATA_DIR>/clean/claude_grading_<a>.xlsx" "<DATA_DIR>/clean/claude_grading_<b>.xlsx" [...]
 Writes results/claude_cli_compare_<date-time>.json (totals only: no essay text, no essay IDs).
 """
 import argparse
@@ -64,33 +64,34 @@ def consistency(runs, ids):
 def main():
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
-    ap.add_argument("old", help="earlier claude_grading_<stamp>.xlsx")
-    ap.add_argument("new", help="later claude_grading_<stamp>.xlsx")
+    ap.add_argument("files", nargs="+", help="claude_grading_<stamp>.xlsx files, oldest first (at least 2)")
     args = ap.parse_args()
+    if len(args.files) < 2:
+        ap.error("give at least two grading files")
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
     df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx").set_index("essay_id")
-    runs_files = {"old": load(args.old), "new": load(args.new)}
-    for name, (_, _, runs, _) in runs_files.items():
+    loaded = []
+    for f in args.files:
+        settings, n, runs, kinds = load(f)
         test = [e for e in runs if split_of(df.loc[e, "question_id"]) == "test"]
         if test:
-            sys.exit(f"{name} run has test-set essays, which must not be compared: {test}")
+            sys.exit(f"{Path(f).name} has test-set essays, which must not be compared: {test}")
+        loaded.append({"file": Path(f).name, "label": f"{settings['prompt_version']} {Path(f).stem[-13:]}",
+                       "settings": settings, "n": n, "runs": runs, "kinds": kinds})
 
-    (s_old, n_old, r_old, k_old), (s_new, n_new, r_new, k_new) = runs_files["old"], runs_files["new"]
-    label = {"old": f"{s_old['prompt_version']} {Path(args.old).stem[-13:]}",
-             "new": f"{s_new['prompt_version']} {Path(args.new).stem[-13:]}"}
     cand = lambda kinds: {e for e, k in kinds.items() if k == "CANDIDATE"}
-    same = sorted(e for e in cand(k_old) & cand(k_new) if all(r_old[e]) and all(r_new[e]))
-    former = [e for e in FORMER_EXAMPLES if e in r_new]
+    same = sorted(set.intersection(*(cand(r["kinds"]) for r in loaded)))
+    same = [e for e in same if all(all(r["runs"][e]) for r in loaded)]
     band = lambda e: float(df.loc[e, "overall_band"])
 
     cols, table = [], {}
-    for name, runs, n in (("old", r_old, n_old), ("new", r_new, n_new)):
-        for i in range(n):
-            col = f"{label[name]} run {i + 1}"
+    for r in loaded:
+        for i in range(r["n"]):
+            col = f"{r['label']} run {i + 1}"
             cols.append(col)
-            table[col] = metrics([band(e) for e in same], [task_band(runs[e][i]) for e in same])
-    cons = {label["old"]: consistency(r_old, same), label["new"]: consistency(r_new, same)}
+            table[col] = metrics([band(e) for e in same], [task_band(r["runs"][e][i]) for e in same])
+    cons = {r["label"]: consistency(r["runs"], same) for r in loaded}
 
     pct = lambda k, m: f"{m[k]} ({m[k] / m['n']:.0%})"
     sign = lambda x: "n/a" if x is None else f"{x:+.2f}"
@@ -101,38 +102,44 @@ def main():
             (f"Bias at {HIGH}+ (n={table[cols[0]]['n_high']})", lambda m: sign(m["bias_high"])),
             ("QWK", lambda m: "n/a" if m["qwk"] is None else f"{m['qwk']:.2f}")]
     w = max(len(c) for c in cols) + 2
-    print(f"=== Same {len(same)} essays graded in both runs (+ = Claude higher than the examiner) ===")
+    print(f"=== Same {len(same)} essays graded in every run (+ = Claude higher than the examiner) ===")
     print(f"{'':<30}" + "".join(f"{c:>{w}}" for c in cols))
     for name, f in rows:
         print(f"{name:<30}" + "".join(f"{f(table[c]):>{w}}" for c in cols))
-    print("Consistency (same 4 bands on both runs): "
-          + "   ".join(f"{k}: {v['same']} of {v['n']} ({v['same'] / v['n']:.0%})" for k, v in cons.items()))
+    print("Consistency (same 4 bands on both runs):")
+    for k, v in cons.items():
+        print(f"  {k}: {v['same']} of {v['n']} ({v['same'] / v['n']:.0%})")
 
-    print(f"\n=== Former Cambridge example essays (examples in {s_old['prompt_version']}, so graded only in the new run) ===")
-    for e in former:
-        bands = [task_band(r) if r else None for r in r_new[e]]
-        print(f"  {e:<20} examiner {band(e)}   Claude " + " | ".join(str(b) for b in bands))
-    done = [e for e in former if all(r_new[e])]
-    former_m = [metrics([band(e) for e in done], [task_band(r_new[e][i]) for e in done]) for i in range(n_new)]
-    for i, m in enumerate(former_m, start=1):
-        print(f"  Run {i}: exact {m['exact']}, within half a band {m['within_half']}, 1+ off {m['off_1_or_more']} "
-              f"of {m['n']}; average difference {sign(m['average_difference'])}")
-    former_c = consistency(r_new, former)
-    print(f"  Consistency: {former_c['same']} of {former_c['n']}")
+    former_out = {}
+    for r in loaded:
+        former = [e for e in FORMER_EXAMPLES if e in r["runs"]]
+        if not former:
+            continue
+        print(f"\n=== Former Cambridge example essays graded in {r['label']} ===")
+        for e in former:
+            bands = [task_band(x) if x else None for x in r["runs"][e]]
+            print(f"  {e:<20} examiner {band(e)}   Claude " + " | ".join(str(b) for b in bands))
+        done = [e for e in former if all(r["runs"][e])]
+        per_run = [metrics([band(e) for e in done], [task_band(r["runs"][e][i]) for e in done]) for i in range(r["n"])]
+        for i, m in enumerate(per_run, start=1):
+            print(f"  Run {i}: exact {m['exact']}, within half a band {m['within_half']}, 1+ off {m['off_1_or_more']} "
+                  f"of {m['n']}; average difference {sign(m['average_difference'])}")
+        c = consistency(r["runs"], former)
+        print(f"  Consistency: {c['same']} of {c['n']}")
+        former_out[r["label"]] = {"n": len(former), "per_run": per_run, "consistency": c}
 
     checks = {}
-    for name, runs, kinds in (("old", r_old, k_old), ("new", r_new, k_new)):
-        models = [{"essay_id": e, "runs": runs[e]} for e, k in kinds.items() if k == "MODEL_ANSWER"]
-        checks[label[name]], check_rows = model_answer_check(models)
-        print(f"\n=== {label[name]} ===\n" + format_model_answer_check(checks[label[name]], check_rows))
+    for r in loaded:
+        models = [{"essay_id": e, "runs": r["runs"][e]} for e, k in r["kinds"].items() if k == "MODEL_ANSWER"]
+        checks[r["label"]], check_rows = model_answer_check(models)
+        print(f"\n=== {r['label']} ===\n" + format_model_answer_check(checks[r["label"]], check_rows))
 
     out = ROOT / "results" / f"claude_cli_compare_{datetime.now().strftime('%Y%m%d-%H%M')}.json"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({"old": {"file": Path(args.old).name, "settings": s_old},
-                               "new": {"file": Path(args.new).name, "settings": s_new},
+    out.write_text(json.dumps({"runs": [{"file": r["file"], "label": r["label"], "settings": r["settings"]}
+                                        for r in loaded],
                                "same_essays": {"n": len(same), "per_run": table, "consistency": cons},
-                               "former_cambridge_examples": {"n": len(former), "per_run": former_m,
-                                                             "consistency": former_c},
+                               "former_cambridge_examples": former_out,
                                "model_answer_check": checks}, indent=2, default=str))
     print(f"\nSaved {out}")
 

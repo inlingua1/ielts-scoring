@@ -125,6 +125,7 @@
 15. Results kept only for the current visit (no accounts stored), so the plan resets on reload.
 
 ## Other decisions
+- Prototype grader prompt (31 Oct 2026): the band criteria and rating rules are summarised in our own words, never copied from the official descriptors (the build refuses to save if any 6 consecutive words match). The school examples' teachers' explanations are kept in their original wording, including phrases that match the descriptors (owner decision, 31 Oct 2026).
 - TO VALIDATE: pronunciation assessment; whether learners use the help pop-up.
 - UNPARKED: teacher scoring. Previously parked as too much teacher time; now needed for training labels, double-marking (30–50 essays) and reviewing model scores.
 

@@ -13,9 +13,12 @@ Example sets (--examples, required):
     school     the school's own marked essays in DATA_DIR/examples_school/ (check them with school_examples.py)
     cambridge  the 6 Cambridge essays chosen on 29 Oct 2026 (kept for comparison; they are then not graded)
     none       rubric only
+    prototype  the prototype's own prompt, exactly as saved in DATA_DIR/clean/prototype_grader_prompt.json by
+               build_prototype_prompt.py (system prompts, message template, output format with feedback per criterion)
 
 Grades train + tune candidate essays (minus any Cambridge examples) and the train + tune examiner model answers,
-twice each.
+twice each. --without-former-examples also leaves out the 6 Cambridge examples with the other sets, so a run grades
+the same 29 essays as the 29 Oct 2026 run.
 The test set is dropped as soon as the spreadsheet is read. The examiner bands of graded essays are never used here:
 compare_claude_grading.py reads them only after grading is finished.
 
@@ -30,6 +33,7 @@ Run from the project folder, with (.venv) active:
     python src/writing/claude_cli_grader.py --probe                             # one isolation check session (no essay)
     python src/writing/claude_cli_grader.py --examples school                   # the full grading run
     python src/writing/claude_cli_grader.py --examples school --resume <stamp>  # carry on after a stop (usage limit)
+    python src/writing/claude_cli_grader.py --examples prototype --without-former-examples --workers 2
 """
 import argparse
 import hashlib
@@ -63,7 +67,9 @@ PROMPT_VERSION = "cli-v3"  # change when the prompt wording changes; the example
 RUNS = 2
 TIMEOUT_S = 600
 
-EXAMPLE_SETS = ("school", "cambridge", "none")
+EXAMPLE_SETS = ("school", "cambridge", "none", "prototype")
+PROTOTYPE_FILE = "prototype_grader_prompt.json"
+FEEDBACK_PARTS = ("shows", "holds_back", "next_band")
 TASK_TYPES = ("T1_ACADEMIC", "T2")
 # --examples cambridge only (for comparison). Chosen by Jamie, 29 Oct 2026: train set, bands 5.0-7.0
 CAMBRIDGE_EXAMPLES = {
@@ -122,16 +128,20 @@ def grading_prompt(task_type, descriptors, examples, marker):
     return rubric + "\n\n" + examples_block(task_type, examples, marker) if examples else rubric
 
 
-def user_message(row):
+def user_message(row, template=None):
+    """The essay message; with a template (the prototype file), filled in exactly as the prototype would."""
+    if template:
+        return template.format(question=row.question_text, visual=row.task1_visual_notes,
+                               word_count=row.word_count, essay=row.essay_text)
     return f"<task_type>{TASK_NAMES[row.task_type]}</task_type>\n\n{user_prompt(row)}\n\nRate this response."
 
 
-def command(claude, prompt_file):
+def command(claude, prompt_file, schema=SCHEMA):
     """The exact command for one session. The essay goes in on stdin."""
     return [claude, "-p", "--model", MODEL, "--effort", EFFORT,
             "--system-prompt-file", str(prompt_file),
             "--tools", "", "--strict-mcp-config", "--safe-mode", "--disable-slash-commands",
-            "--no-session-persistence", "--output-format", "json", "--json-schema", json.dumps(SCHEMA)]
+            "--no-session-persistence", "--output-format", "json", "--json-schema", json.dumps(schema)]
 
 
 def sentence_count(text):
@@ -149,13 +159,18 @@ def check_answer(out):
     if not all(type(b) is int and 0 <= b <= 9 for b in bands.values()):
         return None, None, f"bands missing or not whole numbers 0-9: {bands}", ""
     feedback = answer.get("feedback")
+    if isinstance(feedback, dict):  # prototype format: shows / holds_back / next_band per criterion
+        missing = [f"{c}.{k}" for c in CRITERIA for k in FEEDBACK_PARTS
+                   if not (isinstance(feedback.get(c), dict) and str(feedback[c].get(k) or "").strip())]
+        return (bands, json.dumps(feedback, ensure_ascii=False), "",
+                f"feedback parts missing: {', '.join(missing)}" if missing else "")
     if not isinstance(feedback, str) or not feedback.strip():
         return bands, None, "", "no feedback"
     n = sentence_count(feedback)
     return bands, feedback, "", "" if 2 <= n <= 3 else f"feedback has {n} sentences, not 2-3"
 
 
-def run_session(claude, prompt_file, row):
+def run_session(claude, prompt_file, row, template=None, schema=SCHEMA):
     """Returns a dict for the sessions log, or raises RuntimeError if the session itself broke (not a format
     failure), so the run stops and can be resumed."""
     workdir = tempfile.mkdtemp(prefix="ielts-grade-")  # empty folder, outside the project
@@ -165,7 +180,8 @@ def run_session(claude, prompt_file, row):
             return {"status": "ok", "bands": {c: 1 for c in CRITERIA}, "problem": "", "warning": "",
                     "feedback": "Your answer is 20 words or fewer, so it is rated Band 1. Write a full answer to the task.",
                     "model_reported": None, "cost_usd": 0, "usage": {}, "seconds": 0}
-        proc = subprocess.run(command(claude, prompt_file), input=user_message(row), cwd=workdir, env=clean_env(),
+        proc = subprocess.run(command(claude, prompt_file, schema), input=user_message(row, template), cwd=workdir,
+                              env=clean_env(),
                               capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"session timed out after {TIMEOUT_S} s")
@@ -225,6 +241,8 @@ def load_examples(data, df, example_set):
     """({task type: [example rows]}, marker, description saved with the results)."""
     if example_set == "none":
         return {t: [] for t in TASK_TYPES}, None, "none"
+    if example_set == "prototype":  # the examples are already inside the prototype file's prompts
+        return {t: [] for t in TASK_TYPES}, None, load_prototype(data)["examples"]
     if example_set == "cambridge":
         ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]]
         rows = df.set_index("essay_id").loc[ids].reset_index()
@@ -243,7 +261,14 @@ def load_examples(data, df, example_set):
     return out, "teacher", {t: [f"band {r.overall_band:.1f}" for r in out[t]] for t in TASK_TYPES}
 
 
-def load_essays(data, example_set):
+def load_prototype(data):
+    p = json.loads((data / "clean" / PROTOTYPE_FILE).read_text(encoding="utf-8"))
+    if (p["model"], p["effort"]) != (MODEL, EFFORT):
+        sys.exit(f"{PROTOTYPE_FILE} is for {p['model']} at effort {p['effort']}, but this grader runs {MODEL} at {EFFORT}.")
+    return p
+
+
+def load_essays(data, example_set, without_former_examples=False):
     """(graded essays: input columns only, examples per task type, marker, examples description).
     The test set is dropped first."""
     df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx")
@@ -251,7 +276,8 @@ def load_essays(data, example_set):
     df = df[df.split.isin(["train", "tune"])].copy()  # never the test set
     df["task1_visual_notes"] = df.task1_visual_notes.fillna("")
     examples, marker, described = load_examples(data, df, example_set)
-    example_ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]] if example_set == "cambridge" else []
+    leave_out = example_set == "cambridge" or without_former_examples
+    example_ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]] if leave_out else []
     graded = df[~df.essay_id.isin(example_ids) & df.task_type.isin(TASK_TYPES)
                 & ((df.script_type == "MODEL_ANSWER") | ((df.script_type == "CANDIDATE") & df.overall_band.notna()))]
     graded = graded.sort_values(["script_type", "essay_id"])[["essay_id", "split", "script_type"] + INPUT_FIELDS]
@@ -288,8 +314,10 @@ def main():
     ap.add_argument("--resume", metavar="STAMP", help="carry on an earlier run, e.g. 20261029-1500")
     ap.add_argument("--workers", type=int, default=3, help="sessions at the same time")
     ap.add_argument("--examples", choices=EXAMPLE_SETS,
-                    help="example essays in the prompt: school (DATA_DIR/examples_school), cambridge (for comparison) "
-                         "or none (rubric only)")
+                    help="example essays in the prompt: school (DATA_DIR/examples_school), cambridge (for comparison), "
+                         "none (rubric only) or prototype (the prototype's saved prompt file)")
+    ap.add_argument("--without-former-examples", action="store_true",
+                    help="leave out the 6 Cambridge examples of 29 Oct, to grade the same 29 essays as that run")
     args = ap.parse_args()
     if not args.probe and not args.examples:
         ap.error("choose the example set: --examples school, --examples cambridge or --examples none")
@@ -300,12 +328,18 @@ def main():
         return probe(claude)
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
-    graded, examples, marker, described = load_essays(data, args.examples)
-    version_name = f"{PROMPT_VERSION}-{args.examples}"
-    descriptors = load_descriptors(data / "reference" / "ielts_writing_band_descriptors.pdf")
-    prompts = {t: grading_prompt(t, descriptors, examples[t], marker) for t in TASK_TYPES}
+    graded, examples, marker, described = load_essays(data, args.examples, args.without_former_examples)
+    templates, schema = {t: None for t in TASK_TYPES}, SCHEMA
+    if args.examples == "prototype":  # use the saved file exactly, nothing rebuilt here
+        proto = load_prototype(data)
+        version_name, prompts = proto["version"], proto["system_prompts"]
+        templates, schema = proto["user_message_templates"], proto["output_schema"]
+    else:
+        version_name = f"{PROMPT_VERSION}-{args.examples}"
+        descriptors = load_descriptors(data / "reference" / "ielts_writing_band_descriptors.pdf")
+        prompts = {t: grading_prompt(t, descriptors, examples[t], marker) for t in TASK_TYPES}
     prompt_dir = data / "clean" / "claude_grading_prompts"
-    if args.examples != "cambridge":  # never save Cambridge essay text again
+    if args.examples not in ("cambridge", "prototype"):  # never save Cambridge text again; prototype has its file
         prompt_dir.mkdir(exist_ok=True)
         for t, text in prompts.items():
             (prompt_dir / f"{version_name}_{t}.txt").write_text(text, encoding="utf-8")
@@ -315,13 +349,14 @@ def main():
     print(f"Claude Code {version}: {claude}")
     print(f"Essays to grade:\n{counts.to_string()}")
     print(f"Sessions: {len(graded)} essays x {RUNS} runs = {len(graded) * RUNS}, {args.workers} at a time")
-    print(f"Examples ({args.examples}): " + "; ".join(f"{t} {len(examples[t])}" for t in TASK_TYPES))
+    print(f"Examples ({args.examples}): {described}")
     for t, text in prompts.items():
-        saved = f"saved to {prompt_dir / f'{version_name}_{t}.txt'}" if args.examples != "cambridge" else "not saved"
+        saved = (f"from {data / 'clean' / PROTOTYPE_FILE}" if args.examples == "prototype" else
+                 f"saved to {prompt_dir / f'{version_name}_{t}.txt'}" if args.examples != "cambridge" else "not saved")
         print(f"System prompt {t}: {len(text)} characters (about {len(text) // 4} tokens), sha {sha[t]}, {saved}")
-    avg_msg = graded.apply(lambda r: len(user_message(r)), axis=1).mean()
+    avg_msg = graded.apply(lambda r: len(user_message(r, templates[r.task_type])), axis=1).mean()
     print(f"Average essay message: {avg_msg:.0f} characters (about {avg_msg / 4:.0f} tokens)")
-    example_cmd = command("claude", f"<temp folder>\\{version_name}_T2.txt")
+    example_cmd = command("claude", f"<temp folder>\\{version_name}_T2.txt", schema)
     print("Command per session (run in a new empty temp folder, essay message on stdin):\n  "
           + subprocess.list2cmdline(example_cmd))
     if args.dry_run:
@@ -346,6 +381,7 @@ def main():
         settings = {"date": datetime.now().isoformat(timespec="seconds"), "model": MODEL, "effort": EFFORT,
                     "claude_code_version": version, "prompt_version": version_name, "prompt_sha256": sha,
                     "examples_set": args.examples, "examples": described, "runs": RUNS,
+                    "without_former_examples": args.without_former_examples,
                     "data_file": "clean/essays_cambridge.xlsx",
                     "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
                     "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, "
@@ -366,7 +402,7 @@ def main():
         if stop.is_set():
             return
         try:
-            s = run_session(claude, prompt_files[r.task_type], r)
+            s = run_session(claude, prompt_files[r.task_type], r, templates[r.task_type], schema)
         except RuntimeError as e:
             stop.set()
             print(f"  STOPPED at {r.essay_id} run {run}: {e}")
@@ -388,7 +424,9 @@ def main():
                 list(pool.map(grade, todo))
             if stop.is_set():
                 sys.exit(f"\nStopped. Finished sessions are saved. Carry on later with: "
-                         f"python src/writing/claude_cli_grader.py --examples {args.examples} --resume {stamp}")
+                         f"python src/writing/claude_cli_grader.py --examples {args.examples}"
+                         + (" --without-former-examples" if args.without_former_examples else "")
+                         + f" --workers {args.workers} --resume {stamp}")
     finally:
         shutil.rmtree(tmp_prompts, ignore_errors=True)
 

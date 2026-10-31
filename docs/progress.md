@@ -172,3 +172,42 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 2. Fix the feedback length (most feedback is 4-7 sentences, not 2-3).
 3. Redo Cambridge 2010 and 2013 (the data was deleted by accident).
 
+
+## 31 Oct 2026: session 8 (prototype grader prompt, rebuilt on the other computer)
+
+### Done
+- The 30 Oct prototype-prompt work had not been pushed, so it was rebuilt here. prototype_grader_prompt.json had synced via OneDrive (proto-v1, 30 Oct 15:03). It is kept as clean\prototype_grader_prompt_proto-v1.json. A grading run of proto-v1 also synced (claude_grading_20261030-1509, same 38 essays); it was not used, because the file has been rebuilt.
+- New script src/writing/build_prototype_prompt.py writes clean\prototype_grader_prompt.json (proto-v2) for Task 1 Academic and Task 2:
+  - rating rules, and the four criteria at bands 9-1 in our own words (Band 0 as a rule for all four)
+  - the 8 school examples, the essay message template, and the output format (four whole bands, plus shows / holds_back / next_band per criterion)
+- Copy check: the file isn't saved if any 6 consecutive words of our own text match the descriptors (compared letters and digits only). The first draft had 27 (T1) and 36 (T2) matching runs; all were reworded, and the saved file has 0.
+- The teachers' explanations in the school examples contain 19 (T1) and 45 (T2) matching runs. Decision (Jamie, 31 Oct 2026): keep them in their original wording (recorded in project-brief.md).
+- Coverage check (docs/prototype-prompt-coverage.md): every requirement per criterion and band, yes / partly / missing. First pass: 3 partly covered (TA 7 and TA 6: "developed" as well as "illustrated"; Band 0: "absent"). All fixed, so every requirement is now covered; the General Training-only items are n/a. Every bolded feature is marked [LIMIT].
+- claude_cli_grader.py has two new options:
+  - `--examples prototype` uses the saved file exactly (system prompts, message template, output format). Missing feedback parts are a warning; bad bands = failed.
+  - `--without-former-examples` grades the same 29 essays as the 29 Oct run.
+- compare_claude_runs.py now compares any number of runs.
+- Run claude_grading_20261031-0900.xlsx (proto-v2, `--without-former-examples --workers 2`): 29 candidate essays + 9 model answers x 2 = 76 sessions in about 13 minutes, 0 failed, 0 feedback warnings, API-equivalent $3.87.
+- Three-way comparison on the same 29 essays (results/claude_cli_compare_20261031-0913.json). Each cell shows run 1 | run 2:
+
+  | | 29 Oct (Cambridge examples) | 30 Oct (school examples) | 31 Oct (prototype prompt) |
+  |---|---|---|---|
+  | Exact match | 9 \| 8 | 8 \| 11 | 9 \| 8 |
+  | Within 0.5 band | 23 \| 24 | 22 \| 22 | 24 \| 21 |
+  | 1 band or more off | 6 \| 5 | 7 \| 7 | 5 \| 8 |
+  | Average difference | -0.33 \| -0.31 | -0.31 \| -0.34 | -0.24 \| -0.19 |
+  | Bias at 6.5+ (12 essays) | -0.71 \| -0.62 | -0.71 \| -0.75 | -0.58 \| -0.58 |
+  | QWK | 0.72 \| 0.76 | 0.73 \| 0.71 | 0.79 \| 0.77 |
+  | Consistency (same 4 bands) | 22 of 29 | 20 of 29 | 22 of 29 |
+
+- Model-answer check: 0 of 9 below 7.0 in all three runs (prototype: lowest 7.0, average 7.97).
+- **Conclusion:**
+  - The prototype prompt (our own wording, school examples, feedback per criterion) grades at least as well as the full official descriptors. It has slightly less under-marking (-0.2 overall, -0.58 at 6.5+) and the highest QWK.
+  - The differences are 1-3 essays, within run-to-run variation, so this shows the summary loses nothing, not that it is better.
+  - Under-marking at 6.5+ is still there.
+
+### Next session
+1. Push (this session's commit is local only).
+2. Under-marking at 6.5 and above: look at how bands 7+ are applied; re-check on tune only, under a new prompt version.
+3. Put proto-v2 into the prototype artifact (read the live artifact first, then update the same one).
+4. Redo Cambridge 2010 and 2013.
