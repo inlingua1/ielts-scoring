@@ -13,10 +13,17 @@ Copy check: the file is not saved if any 6 consecutive words of our own text (ru
 match the descriptors. Words are compared letters and digits only, so spacing or run-together words in the PDF
 can't hide a match. The examples are checked too and any match is reported.
 
+Variants for the grader experiments (docs/experiments.md) are built with --variant NAME and saved as their own
+file, prototype_grader_prompt_<NAME>.json. prototype_grader_prompt.json itself is never overwritten.
+    C-evidence  evidence before score: for each criterion the grader first writes the strengths and errors it sees,
+                and which band's description they fit, then gives the bands.
+
 Run from the project folder, with (.venv) active:
     python src/writing/build_prototype_prompt.py
+    python src/writing/build_prototype_prompt.py --variant C-evidence
 Test the saved file with: python src/writing/claude_cli_grader.py --examples prototype --without-former-examples
 """
+import argparse
 import hashlib
 import json
 import os
@@ -31,6 +38,7 @@ from descriptors import load_descriptors
 from school_examples import usable_examples
 
 VERSION = "proto-v2"  # change when any wording, example or the format changes
+VARIANTS = ("C-evidence",)
 MODEL = "claude-opus-5-5"
 EFFORT = "high"
 OVERLAP_WORDS = 6
@@ -295,8 +303,17 @@ Return JSON with:
   - "next_band": one or two specific things the student can do to reach the next band, using their own response (for example a rewritten sentence).
   Keep each part to one or two sentences. For a criterion at Band 9, "holds_back" and "next_band" say that nothing needs to change."""
 
+# Variant C-evidence: the evidence comes first in the answer, so each band is decided after it is written
+OUTPUT_EVIDENCE = """WHAT TO RETURN
+Return JSON with the parts in this order. Write the evidence before you decide any band, and base each band on the evidence for that criterion.
+- evidence: for each of TR_TA, CC, LR and GRA, two parts:
+  - "strengths": what the response does well on this criterion, with short quotes, and which band's description these strengths fit.
+  - "errors": the weaknesses and errors on this criterion, with short quotes, how often they occur and how much they get in the reader's way, and which band's description they fit.
+- TR_TA, CC, LR, GRA: each a whole band from 0 to 9 ({tr_name}, Coherence and Cohesion, Lexical Resource, Grammatical Range and Accuracy), decided from the evidence for that criterion.
+""" + OUTPUT.split("\n", 3)[3]
 
-def own_text(task_type):
+
+def own_text(task_type, variant=None):
     """Everything in the system prompt that we wrote (checked against the descriptors)."""
     rules = RULES + (RULES_T1 if task_type == "T1_ACADEMIC" else [])
     return (f"You are an experienced IELTS Writing examiner. You rate one {TASK_NAMES[task_type]} response on the "
@@ -306,7 +323,8 @@ def own_text(task_type):
             f"BAND CRITERIA: {TASK_NAMES[task_type].upper()}\n"
             "[LIMIT] marks a weakness that caps the band for that criterion (see HOW TO RATE).\n\n"
             + criteria_text(task_type),
-            OUTPUT.format(tr_name=CRITERION_NAMES[task_type]["TR_TA"]))
+            (OUTPUT_EVIDENCE if variant == "C-evidence" else OUTPUT).format(
+                tr_name=CRITERION_NAMES[task_type]["TR_TA"]))
 
 
 def message_template(task_type):
@@ -335,14 +353,17 @@ def examples_text(task_type, examples):
     return "\n\n".join(parts)
 
 
-def output_schema():
-    part = {"type": "object", "properties": {k: {"type": "string"} for k in ("shows", "holds_back", "next_band")},
-            "required": ["shows", "holds_back", "next_band"], "additionalProperties": False}
+def output_schema(variant=None):
+    def parts(keys):
+        return {"type": "object", "properties": {c: {"type": "object", "properties": {k: {"type": "string"} for k in keys},
+                                                     "required": list(keys), "additionalProperties": False}
+                                                 for c in CRITERIA},
+                "required": CRITERIA, "additionalProperties": False}
+    first = {"evidence": parts(("strengths", "errors"))} if variant == "C-evidence" else {}
     return {"type": "object",
-            "properties": {**{c: {"type": "integer", "minimum": 0, "maximum": 9} for c in CRITERIA},
-                           "feedback": {"type": "object", "properties": {c: part for c in CRITERIA},
-                                        "required": CRITERIA, "additionalProperties": False}},
-            "required": CRITERIA + ["feedback"], "additionalProperties": False}
+            "properties": {**first, **{c: {"type": "integer", "minimum": 0, "maximum": 9} for c in CRITERIA},
+                           "feedback": parts(("shows", "holds_back", "next_band"))},
+            "required": list(first) + CRITERIA + ["feedback"], "additionalProperties": False}
 
 
 def _letters(text):
@@ -360,14 +381,22 @@ def copied_runs(text, reference):
 
 def main():
     load_dotenv(ROOT / ".env")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--variant", choices=VARIANTS, help="build an experiment variant (saved as its own file)")
+    args = ap.parse_args()
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
+    name = f"prototype_grader_prompt_{args.variant}.json" if args.variant else "prototype_grader_prompt.json"
+    out = data / "clean" / name
+    if not args.variant and out.exists():
+        sys.exit(f"{out} exists and is never overwritten: change VERSION and save the old file first, "
+                 "or build a variant with --variant.")
     descriptors = load_descriptors(data / "reference" / "ielts_writing_band_descriptors.pdf")
     reference = " ".join(t for task in descriptors.values() for band in task.values() for t in band.values())
     school = usable_examples(data)  # exits if any example file is incomplete
 
     prompts, problems, example_matches = {}, {}, {}
     for t in TASK_TYPES:
-        head, output = own_text(t)
+        head, output = own_text(t, args.variant)
         copied = copied_runs(head + "\n" + output + "\n" + message_template(t), reference)
         if copied:
             problems[t] = copied
@@ -388,15 +417,15 @@ def main():
                 print(f"    {r}")
         sys.exit("Not saved: reword the matches above.")
 
-    out = data / "clean" / "prototype_grader_prompt.json"
     out.write_text(json.dumps({
-        "version": VERSION, "model": MODEL, "effort": EFFORT,
+        "version": f"{VERSION}-{args.variant}" if args.variant else VERSION, "model": MODEL, "effort": EFFORT,
+        "variant_of": "prototype_grader_prompt.json" if args.variant else None,
         "built_by": "src/writing/build_prototype_prompt.py",
         "copy_check": f"0 runs of {OVERLAP_WORDS} consecutive words of our own text match the descriptors",
         "prompt_sha256": {t: hashlib.sha256(s.encode()).hexdigest()[:12] for t, s in prompts.items()},
         "system_prompts": prompts,
         "user_message_templates": {t: message_template(t) for t in TASK_TYPES},
-        "output_schema": output_schema(),
+        "output_schema": output_schema(args.variant),
         "examples": {t: [f"band {v['OVERALL_BAND']:.1f}" for v in school[t]] for t in TASK_TYPES},
     }, indent=2, ensure_ascii=False), encoding="utf-8")
     for t, s in prompts.items():

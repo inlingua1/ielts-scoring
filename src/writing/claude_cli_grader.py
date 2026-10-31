@@ -232,7 +232,7 @@ def run_session(claude, prompt_file, row, template=None, schema=SCHEMA, opening=
     if bands and MODEL not in reported:
         bands, feedback, problem, warning = None, None, f"answered by {reported}, not {MODEL}", ""
     return {"status": "ok" if bands else "failed", "bands": bands, "feedback": feedback, "problem": problem,
-            "warning": warning, "raw_answer": None if bands else out.get("result"),  # kept to see why it failed
+            "warning": warning, "raw_answer": out.get("result"),  # the full answer text (message format), e.g. to see why one failed
             "model_reported": reported, "cost_usd": out.get("total_cost_usd"), "usage": out.get("usage", {}),
             "seconds": round(time.time() - started, 1)}
 
