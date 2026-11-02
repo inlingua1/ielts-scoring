@@ -256,3 +256,25 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 
 ### Next session
 1. D (clearer top-band guidance), built on H. Jamie will say when: usage is low. G is skipped for now.
+
+
+## 2 Nov 2026: session 11 (Tesseract path, school samples, six more Cambridge books)
+
+### Done
+- TESSERACT_CMD added to .env (Tesseract 5.4.0, English); extract_book_text.py finds it.
+- School samples (DATA_DIR\raw\schoolsamples_academic, 8 essays): all now SOURCE: STUDENT_WITH_CONSENT (5 changed from TEACHER_WRITTEN, Jamie: the students gave consent). Jamie had already set the paragraph breaks; the lines inside each paragraph were still wrapped. Wrapped lines joined (words checked identical), and T1_band9.0_03 split into its 3 paragraphs (Jamie). T1_band4.0_01 and T1_band7.0_01 are one paragraph as the students wrote them. Paragraphs: 1, 1, 3, 5, 3, 4, 4, 3. Still to check: "dropg" (T1_band9.0_03), "oome" (T2_band9.0_03), and T1_band9.0_03's essay says more women buy pop while its VISUAL says more men.
+- Cambridge 2008, 2010, 2013, 2016, 2017 and 2019 Academic (trimmed PDFs, only the essays in each selected.txt): extracted (26 scanned pages, all OCR), built, and proofread by Claude against the page images (validated method). Each book's changes are listed in raw\<book>\<book>_corrections.md for Jamie, with uncertain items flagged. 2017 uses the book's own test numbers (Tests 5-8).
+  - 13 candidate essays: 2008: 5.5, 7.5, 5.0; 2010: 5.5; 2013: 7.0; 2016: 5.5, 5.0, 7.0; 2017: 5.0, 5.0, 7.5, 5.0; 2019: 5.5.
+  - Most of these essays are in a handwriting-style font, so OCR errors were many (e.g. 308 in 2017). No candidate errors changed.
+  - Lesson: a proofreading agent was stopped by the API content filter while writing out long book text. Fix: small word-pair edits and line-number moves only, never retyping long passages.
+- parse_cambridge_samples.py: 66 rows (56 candidate, 10 model answers), 0 parse problems, 1 OCR flag (C2016A-Test2-Task2 "3R", which is the candidate's real text).
+- Jamie checked: 2019 "human's mind." (as corrected), 2013 VISUAL (15 huts after, none before; total added to the VISUAL), the 4 new VISUALs, and 2017 Test 7 Task 2 against the page (no changes).
+- The 13 new essays marked checked ("Jamie 2 Nov 2026") in essays_cambridge_checked.xlsx (now 66 rows). The 53 existing rows were confirmed identical to the new parse, check marks included. The six raw\<book>_extracted.txt files were deleted.
+
+**Coverage after 13 books:** 56 candidate essays (26 Task 1, 30 Task 2). Bands: 3.5: 1, 4.0: 1, 4.5: 2, 5.0: 7, 5.5: 9, 6.0: 12, 6.5: 11, 7.0: 9, 7.5: 4, 8.0-9.0: 0.
+
+### Next session
+1. Jamie: look at the flagged items in the 2008, 2010 and 2016 corrections lists (already marked checked; change a .txt and re-run the parser only if one is wrong).
+2. Jamie: school samples "dropg", "oome" and the pop-music figures in T1_band9.0_03.
+3. Still no essays at band 8-9: more books or other sources needed.
+4. D (clearer top-band guidance), built on H, when usage is low.
