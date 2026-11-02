@@ -9,7 +9,8 @@ Compare one or more finished claude_cli_grader.py runs side by side on the same 
 Per grading: exact, within half a band, off by 1 band or more, average difference, bias at 6.5 and above, QWK;
 half-band essays graded flat (the examiner gave x.5, so the examiner's criterion bands differed, but all four of
 the grading's criterion bands are the same); consistency (same 4 bands on both gradings) per run file; API-equivalent cost per grading (all its sessions, model
-answers included, from the run's sessions log); how many essays the examiner put at each band.
+answers included, from the run's sessions log); recovered answers (JSON unreadable, bands taken from its start,
+feedback missing; all sessions); how many essays the examiner put at each band.
 
 Run from the project folder, with (.venv) active (oldest run first):
     python src/writing/compare_claude_runs.py "<DATA_DIR>/clean/claude_grading_<a>.xlsx" ["<DATA_DIR>/clean/claude_grading_<b>.xlsx" ...]
@@ -45,12 +46,13 @@ def load(path):
     n = int(settings["runs"])
     runs = {r.essay_id: runs_of(r._asdict(), n) for r in grades.itertuples()}
     kinds = dict(zip(grades.essay_id, grades.script_type))
-    cost = [0.0] * n
+    cost, recovered = [0.0] * n, [0] * n
     for line in Path(str(path).replace(".xlsx", "_sessions.jsonl")).read_text(encoding="utf-8").splitlines():
         s = json.loads(line)
         if "run" in s:
             cost[s["run"] - 1] += s.get("cost_usd") or 0
-    return settings, n, runs, kinds, cost
+            recovered[s["run"] - 1] += bool(s.get("recovered"))
+    return settings, n, runs, kinds, cost, recovered
 
 
 def metrics(true, pred):
@@ -78,12 +80,12 @@ def main():
     df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx").set_index("essay_id")
     loaded = []
     for f in args.files:
-        settings, n, runs, kinds, cost = load(f)
+        settings, n, runs, kinds, cost, recovered = load(f)
         test = [e for e in runs if split_of(df.loc[e, "question_id"]) == "test"]
         if test:
             sys.exit(f"{Path(f).name} has test-set essays, which must not be compared: {test}")
         loaded.append({"file": Path(f).name, "label": f"{settings['prompt_version']} {Path(f).stem[-13:]}",
-                       "settings": settings, "n": n, "runs": runs, "kinds": kinds, "cost": cost})
+                       "settings": settings, "n": n, "runs": runs, "kinds": kinds, "cost": cost, "recovered": recovered})
 
     cand = lambda kinds: {e for e, k in kinds.items() if k == "CANDIDATE"}
     same = sorted(set.intersection(*(cand(r["kinds"]) for r in loaded)))
@@ -98,6 +100,7 @@ def main():
             cols.append(col)
             table[col] = metrics([band(e) for e in same], [task_band(r["runs"][e][i]) for e in same])
             table[col]["cost_usd"] = r["cost"][i]
+            table[col]["recovered"] = r["recovered"][i]
             table[col]["half_band_flat"] = sum(len(set(r["runs"][e][i].values())) == 1 for e in half)
     cons = {r["label"]: consistency(r["runs"], same) for r in loaded}
 
@@ -110,6 +113,7 @@ def main():
             (f"Bias at {HIGH}+ (n={table[cols[0]]['n_high']})", lambda m: sign(m["bias_high"])),
             ("QWK", lambda m: "n/a" if m["qwk"] is None else f"{m['qwk']:.2f}"),
             (f"Half-band essays graded flat (of {len(half)})", lambda m: str(m["half_band_flat"])),
+            ("Recovered answers (all sessions)", lambda m: str(m["recovered"])),
             ("Cost, all sessions (API-eq.)", lambda m: f"${m['cost_usd']:.2f}")]
     w = max(len(c) for c in cols) + 2
     print(f"=== Same {len(same)} essays graded in every run (+ = Claude higher than the examiner) ===")

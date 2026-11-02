@@ -16,15 +16,16 @@ can't hide a match. The examples are checked too and any match is reported.
 Variants for the grader experiments (docs/experiments.md) are built with --variant NAME and saved as their own
 file, prototype_grader_prompt_<NAME>.json. prototype_grader_prompt.json itself is never overwritten.
     C-evidence  evidence before score: for each criterion the grader first writes the strengths and errors it sees,
-                and which band's description they fit, then gives the bands. (Rejected, 31 Oct 2026.)
-    H-separate  one extra rating rule (RULE_SEPARATE): judge each criterion wholly on its own, uneven profiles are
-                normal, the four bands are not equal by default, and vocabulary and grammar are rated apart from the
-                overall impression.
+                and which band's description they fit, then gives the bands. (Built on proto-v2; rejected, 2 Nov 2026.)
+
+proto-v3-H (2 Nov 2026) = proto-v2 plus experiment H, kept: one extra rating rule (RULE_SEPARATE) after the first,
+saying each criterion is judged wholly on its own, uneven profiles are normal, the four bands are not equal by
+default, and vocabulary and grammar are rated apart from the overall impression. proto-v2 is kept as
+DATA_DIR/clean/prototype_grader_prompt_proto-v2.json.
 
 Run from the project folder, with (.venv) active:
     python src/writing/build_prototype_prompt.py
     python src/writing/build_prototype_prompt.py --variant C-evidence
-    python src/writing/build_prototype_prompt.py --variant H-separate
 Test the saved file with: python src/writing/claude_cli_grader.py --examples prototype --without-former-examples
 """
 import argparse
@@ -41,8 +42,8 @@ from baseline_scorer import ROOT, TASK_NAMES
 from descriptors import load_descriptors
 from school_examples import usable_examples
 
-VERSION = "proto-v2"  # change when any wording, example or the format changes
-VARIANTS = ("C-evidence", "H-separate")
+VERSION = "proto-v3-H"  # change when any wording, example or the format changes
+VARIANTS = ("C-evidence",)
 MODEL = "claude-opus-5-5"
 EFFORT = "high"
 OVERLAP_WORDS = 6
@@ -72,7 +73,7 @@ RULES = [
     "The response is reproduced exactly as written, including its spelling, grammar and punctuation mistakes and "
     "its paragraph breaks. These are the candidate's own and are part of what you rate.",
 ]
-# Variant H-separate: added to HOW TO RATE after the first rule
+# Experiment H (kept in proto-v3-H): added to HOW TO RATE after the first rule
 RULE_SEPARATE = (
     "Judge each criterion wholly on its own, from the evidence for that criterion only. Many responses are stronger "
     "on some criteria than on others, so the four bands are not equal by default: give two criteria the same band "
@@ -325,9 +326,7 @@ Return JSON with the parts in this order. Write the evidence before you decide a
 
 def own_text(task_type, variant=None):
     """Everything in the system prompt that we wrote (checked against the descriptors)."""
-    rules = RULES + (RULES_T1 if task_type == "T1_ACADEMIC" else [])
-    if variant == "H-separate":
-        rules = rules[:1] + [RULE_SEPARATE] + rules[1:]
+    rules = RULES[:1] + [RULE_SEPARATE] + RULES[1:] + (RULES_T1 if task_type == "T1_ACADEMIC" else [])
     return (f"You are an experienced IELTS Writing examiner. You rate one {TASK_NAMES[task_type]} response on the "
             "four official criteria, using the band criteria below. They summarise the official IELTS Writing band "
             "descriptors (updated May 2023).\n\n"

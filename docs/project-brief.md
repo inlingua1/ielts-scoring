@@ -126,6 +126,7 @@
 
 ## Other decisions
 - Prototype grader prompt (31 Oct 2026): the band criteria and rating rules are summarised in our own words, never copied from the official descriptors (the build refuses to save if any 6 consecutive words match). The school examples' teachers' explanations are kept in their original wording, including phrases that match the descriptors (owner decision, 31 Oct 2026).
+- Grader prompt proto-v3-H (2 Nov 2026): proto-v2 plus one rule that each criterion is judged on its own (experiment H in docs/experiments.md). It replaced proto-v2 as clean\prototype_grader_prompt.json; proto-v2 is kept as prototype_grader_prompt_proto-v2.json.
 - TO VALIDATE: pronunciation assessment; whether learners use the help pop-up.
 - UNPARKED: teacher scoring. Previously parked as too much teacher time; now needed for training labels, double-marking (30–50 essays) and reviewing model scores.
 

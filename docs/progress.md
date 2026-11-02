@@ -246,7 +246,9 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 - **The failed answers (4 in H, 3 in A) all have wrongly nested braces in the JSON.** The bands at the start were readable each time. The prototype page would show the learner an error in about 1 grading in 25.
 - build_prototype_prompt.py builds named variants (`--variant`) as separate files, and refuses to overwrite prototype_grader_prompt.json.
 
+- **H accepted as the new baseline (Jamie, 2 Nov 2026).** It is saved as clean\prototype_grader_prompt.json (proto-v3-H; same prompts as the tested H file, sha f83ce63c9f61 / c7526b3ebe63). proto-v2 is kept as clean\prototype_grader_prompt_proto-v2.json.
+- **Grader:** when the JSON can't be read but the four bands at its start are complete, the bands are kept and the feedback is recorded as missing ("recovered"). This was tested on H's 4 failed answers: all 4 recovered. compare_claude_runs.py counts recovered answers per run.
+
 ### Next session
-1. Jamie decides on H.
-2. Fix the JSON failures in the page (enforced JSON output, or a parser that recovers the bands).
-3. Then G (one grading per criterion), B, D, E, F.
+1. D (clearer top-band guidance), built on H. Jamie will say when: usage is low. G is skipped for now.
+2. The prototype page still uses proto-v2, which has the same JSON failure (about 1 in 25). Put proto-v3-H in, and make the page recover the bands too (read the live artifact first).

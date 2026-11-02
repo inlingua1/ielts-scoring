@@ -19,6 +19,8 @@ Example sets (--examples, required):
 --message-format (with --examples prototype) sends the prompt the way the shared prototype page does: the page can't
 set a system prompt, so the instructions open the user message, followed by the essay message and REPLY_LINE. There
 is no enforced output format: the JSON is taken from the first "{" to the last "}" of the answer, as the page does.
+If that JSON can't be read but the four bands at its start are complete, the bands are kept, the feedback is
+recorded as missing, and the session is marked "recovered" (counted separately by compare_claude_runs.py).
 The session gets a one-line neutral system prompt (MESSAGE_SYSTEM_PROMPT), since claude -p always has one.
 --prompt-file names a variant of the prototype file in DATA_DIR/clean (the original is never changed).
 
@@ -80,6 +82,7 @@ FEEDBACK_PARTS = ("shows", "holds_back", "next_band")
 # --message-format: as the shared prototype page (v10) sends it
 REPLY_LINE = "\n\nReply with only the JSON object described under WHAT TO RETURN, with no other text."
 MESSAGE_SYSTEM_PROMPT = "You are Claude, an AI assistant made by Anthropic."
+RECOVERED = "feedback missing: the JSON could not be read, the bands were recovered from its start"
 TASK_TYPES = ("T1_ACADEMIC", "T2")
 # --examples cambridge only (for comparison). Chosen by Jamie, 29 Oct 2026: train set, bands 5.0-7.0
 CAMBRIDGE_EXAMPLES = {
@@ -168,6 +171,16 @@ def parse_text_answer(text):
         return None
 
 
+def recover_bands(text):
+    """The four bands from the start of an answer whose JSON can't be read (before "feedback"), if all are there."""
+    head = str(text or "").split('"feedback"')[0]
+    found = {c: re.search(rf'"{c}"\s*:\s*(\d+)\s*[,}}]', head) for c in CRITERIA}
+    if not all(found.values()):
+        return None
+    bands = {c: int(m.group(1)) for c, m in found.items()}
+    return bands if all(0 <= b <= 9 for b in bands.values()) else None
+
+
 def sentence_count(text):
     text = re.sub(r"\b(e\.g|i\.e|etc)\.", "x", text.strip())
     return len([s for s in re.split(r"(?<=[.!?])\s+", text) if s])
@@ -179,6 +192,10 @@ def check_answer(out):
     answer = out.get("structured_output")
     if answer is None and "structured_output" not in out:  # --message-format: no enforced format
         answer = parse_text_answer(out.get("result"))
+        if answer is None:
+            bands = recover_bands(out.get("result"))
+            if bands:
+                return bands, None, "", RECOVERED
     if not isinstance(answer, dict):
         return None, None, "no structured answer", ""
     bands = {c: answer.get(c) for c in CRITERIA}
@@ -232,7 +249,7 @@ def run_session(claude, prompt_file, row, template=None, schema=SCHEMA, opening=
     if bands and MODEL not in reported:
         bands, feedback, problem, warning = None, None, f"answered by {reported}, not {MODEL}", ""
     return {"status": "ok" if bands else "failed", "bands": bands, "feedback": feedback, "problem": problem,
-            "warning": warning, "raw_answer": out.get("result"),  # the full answer text (message format), e.g. to see why one failed
+            "warning": warning, "recovered": warning == RECOVERED, "raw_answer": out.get("result"),  # the full answer text (message format), e.g. to see why one failed
             "model_reported": reported, "cost_usd": out.get("total_cost_usd"), "usage": out.get("usage", {}),
             "seconds": round(time.time() - started, 1)}
 
@@ -479,7 +496,8 @@ def main():
     write_spreadsheet(out, graded, sessions, settings)
     print(f"\nAll {len(done)} sessions done: {sum(s['status'] == 'ok' for s in done)} ok, "
           f"{sum(s['status'] == 'failed' for s in done)} failed (bands missing or wrong, recorded as failed), "
-          f"{sum(bool(s['warning']) for s in done)} feedback warnings.")
+          f"{sum(bool(s['warning']) for s in done)} feedback warnings, of which "
+          f"{sum(bool(s.get('recovered')) for s in done)} recovered (bands kept, JSON unreadable, feedback missing).")
     print(f"API-equivalent cost reported by Claude Code: ${sum(s['cost_usd'] or 0 for s in done):.2f} "
           f"(on the subscription this is usage, not a charge)")
     print(f"Saved {out}")
