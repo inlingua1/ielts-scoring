@@ -233,3 +233,20 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 
 ### Next session
 1. Jamie decides on A, then C (evidence before score).
+
+
+## 2 Nov 2026: session 10 (grader experiments C and H)
+
+### Done
+- **C (evidence before score): rejected (Jamie, 2 Nov 2026).** There was no real change: the bands were as flat as A's, and it cost about 40% more.
+- **H (one extra rule: judge each criterion on its own):**
+  - Built with `build_prototype_prompt.py --variant H-separate` and run as claude_grading_20261102-0945.
+  - Flat scoring went down clearly (all four bands the same on 6 and 10 essays, against 16 and 14 in A). Accuracy is unchanged, and so is the cost. Details are in docs/experiments.md.
+  - Awaiting Jamie's decision.
+- **The failed answers (4 in H, 3 in A) all have wrongly nested braces in the JSON.** The bands at the start were readable each time. The prototype page would show the learner an error in about 1 grading in 25.
+- build_prototype_prompt.py builds named variants (`--variant`) as separate files, and refuses to overwrite prototype_grader_prompt.json.
+
+### Next session
+1. Jamie decides on H.
+2. Fix the JSON failures in the page (enforced JSON output, or a parser that recovers the bands).
+3. Then G (one grading per criterion), B, D, E, F.
