@@ -274,7 +274,22 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 **Coverage after 13 books:** 56 candidate essays (26 Task 1, 30 Task 2). Bands: 3.5: 1, 4.0: 1, 4.5: 2, 5.0: 7, 5.5: 9, 6.0: 12, 6.5: 11, 7.0: 9, 7.5: 4, 8.0-9.0: 0.
 
 ### Next session
-1. Jamie: look at the flagged items in the 2008, 2010 and 2016 corrections lists (already marked checked; change a .txt and re-run the parser only if one is wrong).
+1. ~~Jamie: look at the flagged items in the 2008, 2010 and 2016 corrections lists.~~ Done 3 Nov 2026: Jamie checked all of them, no changes (noted in each corrections file). The C2016A-Test2-Task2 "3R" OCR flag is genuine and will still show on parser runs.
 2. Jamie: school samples "dropg", "oome" and the pop-music figures in T1_band9.0_03.
 3. Still no essays at band 8-9: more books or other sources needed.
 4. D (clearer top-band guidance), built on H, when usage is low.
+
+
+## 3 Nov 2026: session 12 (flag checks closed, skip list for checked words)
+
+### Done
+- Jamie checked every flagged item in the 2008, 2010 and 2016 corrections lists: no changes (noted at the top of each list's "For Jamie" section).
+- School samples: the wrapped lines were already joined in session 11 (all paragraphs one line each; T1_band9.0_03 has 3 paragraphs, T1_band4.0_01 and T1_band7.0_01 one each). Jamie fixed "dropg" in T1_band9.0_03. Pop-music figures in T1_band9.0_03: Jamie says the VISUAL is correct, so the essay's "slightly more women than men buy pop" is the student's own error and is kept.
+- parse_cambridge_samples.py: new CHECKED_WORDS skip list. A word a person has checked against the book is no longer flagged for that essay. First entry: "3R" in C2016A-Test2-Task2.
+- Parser re-run: 66 rows (56 candidate, 10 model answers), 0 parse problems, 0 OCR flags.
+- Compared with essays_cambridge_checked.xlsx. Differences, all expected: the "3R" flag gone; C2013A-Test1-Task1 VISUAL now has the hut total Jamie added; 2008 essay_raw line breaks (Jamie joined wrapped lines in the .txt; essay_text identical). The checked file was rebuilt from the new parse with all check marks kept (66 rows; the 13 new essays keep "Jamie 2 Nov 2026"). The _extracted.txt files were already deleted in session 11.
+
+### Next session
+1. Jamie: "oome" in T2_band9.0_03 (paragraph 3, "simply oome encouraging words") is still in the file. Fix it if it is a typing error; leave it if the student wrote it.
+2. Still no essays at band 8-9: more books or other sources needed.
+3. D (clearer top-band guidance), built on H, when usage is low.

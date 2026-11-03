@@ -50,6 +50,12 @@ OCR_PATTERNS = [
      "'rn' may be 'm' (e.g. Farrn = Farm)"),
 ]
 
+# Flagged words a person has checked against the book and found to be the candidate's real text.
+# These are no longer flagged for that essay. Add to this list only after checking the page.
+CHECKED_WORDS = {
+    "C2016A-Test2-Task2": {"3R"},  # the candidate's "3R" (reduce, reuse, recycle); Jamie, 3 Nov 2026
+}
+
 
 def clean_lines(text):
     """Drop page numbers and running headers left over from the PDF."""
@@ -99,12 +105,12 @@ def examiner_quotes(comment):
     return words
 
 
-def ocr_flags(essay, quoted):
+def ocr_flags(essay, quoted, checked=()):
     found = []
     for rx, why in OCR_PATTERNS:
         for m in rx.finditer(essay):
             tok = m.group(0)
-            if tok.lower() in quoted:
+            if tok.lower() in quoted or tok in checked:
                 continue
             found.append(f"{tok!r}: {why}")
     return "; ".join(dict.fromkeys(found))
@@ -166,8 +172,9 @@ def parse_book(path):
         if task_type == "T1_ACADEMIC" and not visual:
             problems.append("Task 1 VISUAL description missing")
         quoted = examiner_quotes(comment)
+        essay_id = f"C{book}{module[0].upper()}-Test{test}-Task{task}"
         rows.append({
-            "essay_id": f"C{book}{module[0].upper()}-Test{test}-Task{task}",
+            "essay_id": essay_id,
             "source_book": f"Cambridge IELTS {book} {'Academic' if module == 'academic' else 'General Training'}",
             "test": int(test),
             "task_type": task_type,
@@ -183,7 +190,7 @@ def parse_book(path):
             "script_type": script_type,
             "source": "CAMBRIDGE",
             "label_source": "EXAMINER",
-            "ocr_flags": ocr_flags(essay, quoted),
+            "ocr_flags": ocr_flags(essay, quoted, CHECKED_WORDS.get(essay_id, ())),
             "parse_problems": "; ".join(problems),
             "paragraph_source": para_source,
             "text_checked": "",
