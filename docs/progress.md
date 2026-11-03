@@ -290,6 +290,6 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 - Compared with essays_cambridge_checked.xlsx. Differences, all expected: the "3R" flag gone; C2013A-Test1-Task1 VISUAL now has the hut total Jamie added; 2008 essay_raw line breaks (Jamie joined wrapped lines in the .txt; essay_text identical). The checked file was rebuilt from the new parse with all check marks kept (66 rows; the 13 new essays keep "Jamie 2 Nov 2026"). The _extracted.txt files were already deleted in session 11.
 
 ### Next session
-1. Jamie: "oome" in T2_band9.0_03 (paragraph 3, "simply oome encouraging words") is still in the file. Fix it if it is a typing error; leave it if the student wrote it.
+1. ~~"oome" in T2_band9.0_03.~~ Done 3 Nov 2026: changed to "simply some encouraging words" (Jamie).
 2. Still no essays at band 8-9: more books or other sources needed.
 3. D (clearer top-band guidance), built on H, when usage is low.
