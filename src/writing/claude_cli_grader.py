@@ -22,7 +22,8 @@ is no enforced output format: the JSON is taken from the first "{" to the last "
 If that JSON can't be read but the four bands at its start are complete, the bands are kept, the feedback is
 recorded as missing, and the session is marked "recovered" (counted separately by compare_claude_runs.py).
 The session gets a one-line neutral system prompt (MESSAGE_SYSTEM_PROMPT), since claude -p always has one.
---prompt-file names a variant of the prototype file in DATA_DIR/clean (the original is never changed).
+--prompt-file names a variant of the prototype file in DATA_DIR/clean (the original is never changed). The run uses
+the model named in the prompt file (Opus 5.5, or Sonnet 5.5 for variant E-sonnet).
 
 Grades train + tune candidate essays (minus any Cambridge examples) and the train + tune examiner model answers,
 twice each. --without-former-examples also leaves out the 6 Cambridge examples with the other sets, so a run grades
@@ -74,6 +75,8 @@ from shared.scorecard import CRITERIA, task_band  # noqa: E402
 from shared.split import split_of  # noqa: E402
 
 MODEL = "claude-opus-5-5"  # fixed model version, saved with the results
+# A prototype prompt file may name another of these (variant E-sonnet); the run then uses the file's model
+PROTOTYPE_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5")
 EFFORT = "high"
 PROMPT_VERSION = "cli-v3"  # change when the prompt wording changes; the example set is saved with it
 RUNS = 2
@@ -313,8 +316,9 @@ def load_examples(data, df, example_set, prompt_file=PROTOTYPE_FILE):
 
 def load_prototype(data, name=PROTOTYPE_FILE):
     p = json.loads((data / "clean" / name).read_text(encoding="utf-8"))
-    if (p["model"], p["effort"]) != (MODEL, EFFORT):
-        sys.exit(f"{name} is for {p['model']} at effort {p['effort']}, but this grader runs {MODEL} at {EFFORT}.")
+    if p["model"] not in PROTOTYPE_MODELS or p["effort"] != EFFORT:
+        sys.exit(f"{name} is for {p['model']} at effort {p['effort']}, but this grader runs "
+                 f"{' or '.join(PROTOTYPE_MODELS)} at {EFFORT}.")
     return p
 
 
@@ -399,6 +403,8 @@ def main():
     templates, schema = {t: None for t in TASK_TYPES}, SCHEMA
     if args.examples == "prototype":  # use the saved file exactly, nothing rebuilt here
         proto = load_prototype(data, args.prompt_file)
+        global MODEL
+        MODEL = proto["model"]  # the file's model, used by every session and saved with the results
         version_name, prompts = proto["version"], proto["system_prompts"]
         templates, schema = proto["user_message_templates"], proto["output_schema"]
     else:
