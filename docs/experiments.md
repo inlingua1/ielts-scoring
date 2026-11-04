@@ -37,7 +37,7 @@ Added 2 Nov 2026 (Jamie), after C was rejected: **H. Judge each criterion on its
 - H was kept and saved as the new `prototype_grader_prompt.json` (proto-v3-H). The old file is kept as `prototype_grader_prompt_proto-v2.json`.
 - G is skipped for now. D (clearer top-band guidance) is next, built on H. It isn't set up yet.
 **Baseline from 3 Nov 2026: H on the full set** (run claude_grading_20261103-1015, compared in results/claude_cli_compare_20261103-1035.json).
-- Same prompt as the H baseline (proto-v3-H), now on all 56 train + tune essays: 47 Cambridge candidate essays (after the 6 more books), 7 school essays (`--with-school`) and 9 model answers. Later experiments are compared with this run, not with the 29-essay H run.
+- Same prompt as the H baseline (proto-v3-H), now on all 63 train + tune scripts: 47 Cambridge candidate essays (after the 6 more books), 7 school essays (`--with-school`) and 9 model answers. Later experiments are compared with this run, not with the 29-essay H run.
 - **School essays: graded 1.5–2.5 bands below the teacher bands.** Awaiting a blind second marking of the 7 school essays before using them to tune anything.
 
 - From 2 Nov 2026, the grader recovers the four bands when the JSON can't be read but the bands at its start are complete. The feedback is then recorded as missing, and the comparison table counts recovered answers separately.
