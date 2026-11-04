@@ -17,6 +17,9 @@ Variants for the grader experiments (docs/experiments.md) are built with --varia
 file, prototype_grader_prompt_<NAME>.json. prototype_grader_prompt.json itself is never overwritten.
     C-evidence  evidence before score: for each criterion the grader first writes the strengths and errors it sees,
                 and which band's description they fit, then gives the bands. (Built on proto-v2; rejected, 2 Nov 2026.)
+    D-top       clearer top-band guidance: one extra rating rule (RULE_TOP_BANDS) after RULE_SEPARATE, saying what
+                bands 7 and 8 still allow (a few errors, some imprecise word choices, small grammar slips), so strong
+                responses are not marked down for small errors. Built on proto-v3-H.
 
 proto-v3-H (2 Nov 2026) = proto-v2 plus experiment H, kept: one extra rating rule (RULE_SEPARATE) after the first,
 saying each criterion is judged wholly on its own, uneven profiles are normal, the four bands are not equal by
@@ -26,6 +29,7 @@ DATA_DIR/clean/prototype_grader_prompt_proto-v2.json.
 Run from the project folder, with (.venv) active:
     python src/writing/build_prototype_prompt.py
     python src/writing/build_prototype_prompt.py --variant C-evidence
+    python src/writing/build_prototype_prompt.py --variant D-top
 Test the saved file with: python src/writing/claude_cli_grader.py --examples prototype --without-former-examples
 """
 import argparse
@@ -43,7 +47,7 @@ from descriptors import load_descriptors
 from school_examples import usable_examples
 
 VERSION = "proto-v3-H"  # change when any wording, example or the format changes
-VARIANTS = ("C-evidence",)
+VARIANTS = ("C-evidence", "D-top")
 MODEL = "claude-opus-5-5"
 EFFORT = "high"
 OVERLAP_WORDS = 6
@@ -79,6 +83,14 @@ RULE_SEPARATE = (
     "on some criteria than on others, so the four bands are not equal by default: give two criteria the same band "
     "only when the evidence for each of them supports it. Rate vocabulary (LR) and grammar (GRA) from the words "
     "and sentences themselves, apart from your overall impression of the response.")
+# Experiment D (variant D-top): added to HOW TO RATE after RULE_SEPARATE
+RULE_TOP_BANDS = (
+    "Bands 7 and 8 do not need error-free writing. A Band 7 criterion can still have a few grammar mistakes, some "
+    "word choices that are imprecise or unsuitable, a few spelling or word-form slips, small lapses in organisation, "
+    "or a few details left out or slightly wrong, as long as the reader can still follow easily. At Band 8, slips "
+    "of this kind are occasional and random rather than a pattern, and hardly affect meaning. Do not lower a "
+    "criterion from 7 or 8 just because small errors are present. Go lower only when errors are frequent, follow a "
+    "pattern or get in the reader's way, or when a positive feature of the band is missing.")
 RULES_T1 = [
     "This is the Academic module. The chart, table, diagram, map or process is described to you in words because "
     "you cannot see it. Use that description to judge which key features the candidate picked out, whether the "
@@ -326,7 +338,7 @@ Return JSON with the parts in this order. Write the evidence before you decide a
 
 def own_text(task_type, variant=None):
     """Everything in the system prompt that we wrote (checked against the descriptors)."""
-    rules = RULES[:1] + [RULE_SEPARATE] + RULES[1:] + (RULES_T1 if task_type == "T1_ACADEMIC" else [])
+    rules = (RULES[:1] + [RULE_SEPARATE] + ([RULE_TOP_BANDS] if variant == "D-top" else []) + RULES[1:] + (RULES_T1 if task_type == "T1_ACADEMIC" else []))
     return (f"You are an experienced IELTS Writing examiner. You rate one {TASK_NAMES[task_type]} response on the "
             "four official criteria, using the band criteria below. They summarise the official IELTS Writing band "
             "descriptors (updated May 2023).\n\n"

@@ -310,5 +310,11 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 ### Next session
 1. **Awaiting a blind second marking of the 7 school essays before using them to tune anything.**
 2. Still no Cambridge essays at band 8-9: more books or other sources needed.
-3. D (clearer top-band guidance), built on H, when usage is low; compare with the 3 Nov full-set baseline.
+3. ~~D (clearer top-band guidance), built on H.~~ Done 4 Nov 2026: rejected (see below).
 
+### Later on 4 Nov 2026: experiment D
+- **D (clearer top-band guidance): rejected, no real change (Jamie, 4 Nov 2026).**
+  - build_prototype_prompt.py `--variant D-top`: one extra rule after H's, saying what bands 7 and 8 still allow. Run claude_grading_20261104-0935 on the full set; comparison in results/claude_cli_compare_20261104-0955.json.
+  - Every accuracy measure is within run-to-run variation of H; under-marking at 6.5–7.5 unchanged; school essays unchanged; consistency worse (32 of 54, H 37). Cost $10.05, the same as H.
+  - The grader seems to miss band 7's positive features rather than over-penalise small errors.
+- Next experiment: **I (check the next band up)**, built on H.
