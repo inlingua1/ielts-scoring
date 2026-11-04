@@ -19,7 +19,10 @@ file, prototype_grader_prompt_<NAME>.json. prototype_grader_prompt.json itself i
                 and which band's description they fit, then gives the bands. (Built on proto-v2; rejected, 2 Nov 2026.)
     D-top       clearer top-band guidance: one extra rating rule (RULE_TOP_BANDS) after RULE_SEPARATE, saying what
                 bands 7 and 8 still allow (a few errors, some imprecise word choices, small grammar slips), so strong
-                responses are not marked down for small errors. Built on proto-v3-H.
+                responses are not marked down for small errors. (Built on proto-v3-H; rejected, 4 Nov 2026.)
+    I-next-up   check the next band up: one extra rating rule (RULE_NEXT_UP) after RULE_SEPARATE: for each
+                criterion, before settling on a band, check the positive features of the band above and award it if
+                the response meets them all. (Built on proto-v3-H; rejected, 4 Nov 2026.)
 
 proto-v3-H (2 Nov 2026) = proto-v2 plus experiment H, kept: one extra rating rule (RULE_SEPARATE) after the first,
 saying each criterion is judged wholly on its own, uneven profiles are normal, the four bands are not equal by
@@ -30,6 +33,7 @@ Run from the project folder, with (.venv) active:
     python src/writing/build_prototype_prompt.py
     python src/writing/build_prototype_prompt.py --variant C-evidence
     python src/writing/build_prototype_prompt.py --variant D-top
+    python src/writing/build_prototype_prompt.py --variant I-next-up
 Test the saved file with: python src/writing/claude_cli_grader.py --examples prototype --without-former-examples
 """
 import argparse
@@ -47,7 +51,7 @@ from descriptors import load_descriptors
 from school_examples import usable_examples
 
 VERSION = "proto-v3-H"  # change when any wording, example or the format changes
-VARIANTS = ("C-evidence", "D-top")
+VARIANTS = ("C-evidence", "D-top", "I-next-up")
 MODEL = "claude-opus-5-5"
 EFFORT = "high"
 OVERLAP_WORDS = 6
@@ -91,6 +95,12 @@ RULE_TOP_BANDS = (
     "of this kind are occasional and random rather than a pattern, and hardly affect meaning. Do not lower a "
     "criterion from 7 or 8 just because small errors are present. Go lower only when errors are frequent, follow a "
     "pattern or get in the reader's way, or when a positive feature of the band is missing.")
+# Experiment I (variant I-next-up): added to HOW TO RATE after RULE_SEPARATE
+RULE_NEXT_UP = (
+    "For each criterion, before you settle on a band, look at the band one above it. Go through that higher band's "
+    "positive features for this criterion one at a time and ask whether the response shows each of them. If it "
+    "shows them all and no [LIMIT] feature holds the criterion lower, give the higher band instead, then check the "
+    "band above that in the same way. Stop at the first higher band where at least one positive feature is missing.")
 RULES_T1 = [
     "This is the Academic module. The chart, table, diagram, map or process is described to you in words because "
     "you cannot see it. Use that description to judge which key features the candidate picked out, whether the "
@@ -338,7 +348,8 @@ Return JSON with the parts in this order. Write the evidence before you decide a
 
 def own_text(task_type, variant=None):
     """Everything in the system prompt that we wrote (checked against the descriptors)."""
-    rules = (RULES[:1] + [RULE_SEPARATE] + ([RULE_TOP_BANDS] if variant == "D-top" else []) + RULES[1:] + (RULES_T1 if task_type == "T1_ACADEMIC" else []))
+    extra = {"D-top": [RULE_TOP_BANDS], "I-next-up": [RULE_NEXT_UP]}.get(variant, [])
+    rules = RULES[:1] + [RULE_SEPARATE] + extra + RULES[1:] + (RULES_T1 if task_type == "T1_ACADEMIC" else [])
     return (f"You are an experienced IELTS Writing examiner. You rate one {TASK_NAMES[task_type]} response on the "
             "four official criteria, using the band criteria below. They summarise the official IELTS Writing band "
             "descriptors (updated May 2023).\n\n"

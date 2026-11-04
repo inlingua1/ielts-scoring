@@ -317,4 +317,10 @@ Before anyone builds the real app, test whether Claude can already mark like an 
   - build_prototype_prompt.py `--variant D-top`: one extra rule after H's, saying what bands 7 and 8 still allow. Run claude_grading_20261104-0935 on the full set; comparison in results/claude_cli_compare_20261104-0955.json.
   - Every accuracy measure is within run-to-run variation of H; under-marking at 6.5–7.5 unchanged; school essays unchanged; consistency worse (32 of 54, H 37). Cost $10.05, the same as H.
   - The grader seems to miss band 7's positive features rather than over-penalise small errors.
-- Next experiment: **I (check the next band up)**, built on H.
+- **I (check the next band up): rejected, no real change (Jamie, 4 Nov 2026).**
+  - build_prototype_prompt.py `--variant I-next-up`: one extra rule after H's: for each criterion, check the positive features of the band above and award it if the response meets them all. Copy check passed. Run claude_grading_20261104-1022 on the full set (stopped at the 5-hour usage limit after 39 of 126 gradings, resumed after the reset); comparison in results/claude_cli_compare_20261104-1443.json.
+  - Every accuracy measure is within run-to-run variation of H; bands rose only slightly, mostly on 6.0 essays; 7.0 essays still about 0.6–0.7 low; school essays unchanged; consistency worse (33 of 54, H 37). Cost $13.48 (H $10.10), probably raised by the stop and resume.
+  - **D and I both failed to move the 6.5–7.0 under-marking through prompt changes.** H stays the baseline.
+- Subagents now default to Sonnet (C:\Users\JamieToo\.claude\settings.json, user level, not in the repo); proofreading subagents are always started on Opus, since the proofreading method was validated with Opus.
+
+
