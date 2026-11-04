@@ -321,6 +321,10 @@ Before anyone builds the real app, test whether Claude can already mark like an 
   - build_prototype_prompt.py `--variant I-next-up`: one extra rule after H's: for each criterion, check the positive features of the band above and award it if the response meets them all. Copy check passed. Run claude_grading_20261104-1022 on the full set (stopped at the 5-hour usage limit after 39 of 126 gradings, resumed after the reset); comparison in results/claude_cli_compare_20261104-1443.json.
   - Every accuracy measure is within run-to-run variation of H; bands rose only slightly, mostly on 6.0 essays; 7.0 essays still about 0.6–0.7 low; school essays unchanged; consistency worse (33 of 54, H 37). Cost $13.48 (H $10.10), probably raised by the stop and resume.
   - **D and I both failed to move the 6.5–7.0 under-marking through prompt changes.** H stays the baseline.
+- **Calibration (a correction rule after grading): rejected, the grader doesn't separate 6.0–7.0 essays, so no correction rule helps (Jamie, 4 Nov 2026).**
+  - No new gradings: new script src/writing/calibration_analysis.py on the H full-set run, Cambridge essays only (38 train, 9 tune); results/calibration_20261104-1455.json. Confusion table and averages in docs/experiments.md.
+  - The grader gives examiner 6.0, 6.5 and 7.0 essays nearly the same overall band (averages 6.16, 6.04, 6.31). It separates well at 3.5–5.5 and fairly at 7.5.
+  - Best rule on train (add 0.5 when the grader gives 5.0 or above): train within half a band +1 to +2 essays, but exact -2 to -3 and bias -0.19 -> +0.28; tune worse on every measure (within 8 -> 7, exact 4 -> 2, QWK 0.84 -> 0.76).
 - Subagents now default to Sonnet (C:\Users\JamieToo\.claude\settings.json, user level, not in the repo); proofreading subagents are always started on Opus, since the proofreading method was validated with Opus.
 
 
