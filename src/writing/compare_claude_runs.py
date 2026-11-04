@@ -4,6 +4,8 @@ Compare one or more finished claude_cli_grader.py runs side by side on the same 
   - Same essays: the candidate essays graded in every run, each run's grading next to the others.
   - Former Cambridge examples: the 6 essays that were examples in the cli-v1 run (so not graded there),
     shown separately for each run that graded them.
+  - Scorecard per run (shared scorecard: accuracy per band, band 9.0 included), for all candidate essays the run
+    graded, then Cambridge and school essays separately; plus how many band 9 essays were graded 8 or above.
   - Model answer check for every run.
 
 Per grading: exact, within half a band, off by 1 band or more, average difference, bias at 6.5 and above, QWK;
@@ -30,10 +32,11 @@ from dotenv import load_dotenv
 from baseline_scorer import ROOT
 from claude_cli_grader import CAMBRIDGE_EXAMPLES
 from compare_claude_grading import runs_of
+from school_examples import graded_samples
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "shared" can be imported
 from shared.model_answer_check import format_model_answer_check, model_answer_check  # noqa: E402
-from shared.scorecard import _qwk, task_band  # noqa: E402
+from shared.scorecard import _qwk, format_scorecard, scorecard, task_band  # noqa: E402
 from shared.split import split_of  # noqa: E402
 
 HIGH = 6.5  # "bias at 6.5 and above": essays the examiner gave 6.5 or more
@@ -77,10 +80,15 @@ def main():
     args = ap.parse_args()
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
-    df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx").set_index("essay_id")
+    df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx").assign(source="CAMBRIDGE")
+    school = graded_samples(data)  # train + tune only
+    df = pd.concat([df, school[["essay_id", "question_id", "overall_band", "source"]]]).set_index("essay_id")
     loaded = []
     for f in args.files:
         settings, n, runs, kinds, cost, recovered = load(f)
+        unknown = [e for e in runs if e not in df.index]
+        if unknown:
+            sys.exit(f"{Path(f).name} has essays that are not in the train or tune data: {unknown}")
         test = [e for e in runs if split_of(df.loc[e, "question_id"]) == "test"]
         if test:
             sys.exit(f"{Path(f).name} has test-set essays, which must not be compared: {test}")
@@ -145,6 +153,28 @@ def main():
         print(f"  Consistency: {c['same']} of {c['n']}")
         former_out[r["label"]] = {"n": len(former), "per_run": per_run, "consistency": c}
 
+    cards = {}
+    for r in loaded:
+        graded_ids = [e for e in sorted(cand(r["kinds"]))]
+        cards[r["label"]] = {}
+        for group, src in (("all", None), ("cambridge", "CAMBRIDGE"), ("school", "SCHOOL")):
+            ids = [e for e in graded_ids if src is None or df.loc[e, "source"] == src]
+            if not ids:
+                continue
+            card = scorecard([{"essay_id": e, "examiner_band": band(e), "runs": r["runs"][e]} for e in ids])
+            nines = [e for e in ids if band(e) == 9.0 and all(r["runs"][e])]
+            card["band_9_graded_8_or_above"] = {"n": len(nines), "per_run": [
+                sum(task_band(r["runs"][e][i]) >= 8.0 for e in nines) for i in range(r["n"])]}
+            cards[r["label"]][group] = card
+            print(f"\n=== Scorecard {r['label']}: {group} candidate essays ({len(ids)}) ===")
+            print(format_scorecard(card))
+            if nines:
+                print(f"Band 9 essays graded 8 or above (of {len(nines)}): "
+                      + " | ".join(f"run {i + 1}: {k}" for i, k in enumerate(card["band_9_graded_8_or_above"]["per_run"])))
+                for e in nines:
+                    print(f"  {e:<24} examiner 9.0   Claude "
+                          + " | ".join(str(task_band(x)) for x in r["runs"][e]))
+
     checks = {}
     for r in loaded:
         models = [{"essay_id": e, "runs": r["runs"][e]} for e, k in r["kinds"].items() if k == "MODEL_ANSWER"]
@@ -157,6 +187,7 @@ def main():
                                         for r in loaded],
                                "same_essays": {"n": len(same), "per_run": table, "consistency": cons},
                                "former_cambridge_examples": former_out,
+                               "scorecards": cards,
                                "model_answer_check": checks}, indent=2, default=str))
     print(f"\nSaved {out}")
 

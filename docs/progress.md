@@ -293,3 +293,22 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 1. ~~"oome" in T2_band9.0_03.~~ Done 3 Nov 2026: changed to "simply some encouraging words" (Jamie).
 2. Still no essays at band 8-9: more books or other sources needed.
 3. D (clearer top-band guidance), built on H, when usage is low.
+
+
+## 4 Nov 2026: session 13 (H on the full set, school essays graded)
+
+### Done
+- School essays can now be graded and scored (decision in docs/project-brief.md, 3 Nov 2026):
+  - school_examples.py `graded_samples()` reads DATA_DIR\raw\schoolsamples_academic, question_id SCHOOL-<file name>, and drops the test set as soon as the files are read.
+  - claude_cli_grader.py `--with-school` grades them with the Cambridge essays (never as prompt examples).
+  - compare_claude_runs.py prints the shared scorecard per run for all, Cambridge and school essays, plus how many band 9 essays were graded 8 or above.
+- **H run on the full set (claude_grading_20261103-1015), recorded as the new baseline (Jamie, 4 Nov 2026).** 54 candidate essays (47 Cambridge, 7 school) plus 9 model answers, graded twice. Details in docs/experiments.md; comparison in results/claude_cli_compare_20261103-1035.json.
+  - Cambridge (47): 81% and 83% within half a band, QWK 0.80 and 0.81, average -0.17. Still under-marks at the top (7.0 essays -0.69).
+  - **School essays (7): graded 1.5–2.5 bands below the teacher bands** (0 of 7 within half a band; band 9.0 essays -2.4 and -2.3, band 7.0 essays -1.5).
+  - Model answers: 0 of 9 below 7.0 (average 8.17). 0 failed, 1 recovered. Cost $10.10.
+
+### Next session
+1. **Awaiting a blind second marking of the 7 school essays before using them to tune anything.**
+2. Still no Cambridge essays at band 8-9: more books or other sources needed.
+3. D (clearer top-band guidance), built on H, when usage is low; compare with the 3 Nov full-set baseline.
+

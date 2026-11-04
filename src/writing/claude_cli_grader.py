@@ -26,7 +26,8 @@ The session gets a one-line neutral system prompt (MESSAGE_SYSTEM_PROMPT), since
 
 Grades train + tune candidate essays (minus any Cambridge examples) and the train + tune examiner model answers,
 twice each. --without-former-examples also leaves out the 6 Cambridge examples with the other sets, so a run grades
-the same 29 essays as the 29 Oct 2026 run.
+the same 29 essays as the 29 Oct 2026 run. --with-school also grades the train + tune school essays in
+DATA_DIR/raw/schoolsamples_academic (question_id SCHOOL-<file name>; never the prompt's examples).
 The test set is dropped as soon as the spreadsheet is read. The examiner bands of graded essays are never used here:
 compare_claude_grading.py reads them only after grading is finished.
 
@@ -43,6 +44,7 @@ Run from the project folder, with (.venv) active:
     python src/writing/claude_cli_grader.py --examples school --resume <stamp>  # carry on after a stop (usage limit)
     python src/writing/claude_cli_grader.py --examples prototype --without-former-examples --workers 2
     python src/writing/claude_cli_grader.py --examples prototype --message-format --workers 2  # as the page sends it
+    python src/writing/claude_cli_grader.py --examples prototype --message-format --with-school --workers 2
 """
 import argparse
 import hashlib
@@ -64,7 +66,7 @@ from dotenv import load_dotenv
 
 from baseline_scorer import ROOT, TASK_NAMES, system_prompt, user_prompt
 from descriptors import load_descriptors
-from school_examples import usable_examples
+from school_examples import graded_samples, usable_examples
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "shared" can be imported
 from shared.scorecard import CRITERIA, task_band  # noqa: E402
@@ -315,7 +317,7 @@ def load_prototype(data, name=PROTOTYPE_FILE):
     return p
 
 
-def load_essays(data, example_set, without_former_examples=False, prompt_file=PROTOTYPE_FILE):
+def load_essays(data, example_set, without_former_examples=False, prompt_file=PROTOTYPE_FILE, with_school=False):
     """(graded essays: input columns only, examples per task type, marker, examples description).
     The test set is dropped first."""
     df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx")
@@ -323,18 +325,23 @@ def load_essays(data, example_set, without_former_examples=False, prompt_file=PR
     df = df[df.split.isin(["train", "tune"])].copy()  # never the test set
     df["task1_visual_notes"] = df.task1_visual_notes.fillna("")
     examples, marker, described = load_examples(data, df, example_set, prompt_file)
+    df["source"] = "CAMBRIDGE"
+    if with_school:
+        df = pd.concat([df, graded_samples(data)], ignore_index=True)
     leave_out = example_set == "cambridge" or without_former_examples
     example_ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]] if leave_out else []
     graded = df[~df.essay_id.isin(example_ids) & df.task_type.isin(TASK_TYPES)
                 & ((df.script_type == "MODEL_ANSWER") | ((df.script_type == "CANDIDATE") & df.overall_band.notna()))]
-    graded = graded.sort_values(["script_type", "essay_id"])[["essay_id", "split", "script_type"] + INPUT_FIELDS]
+    graded = graded.sort_values(["script_type", "essay_id"])[["essay_id", "split", "script_type", "source"]
+                                                             + INPUT_FIELDS]
     return graded.reset_index(drop=True), examples, marker, described
 
 
 def write_spreadsheet(path, graded, sessions, settings):
     rows = []
     for r in graded.itertuples():
-        row = {"essay_id": r.essay_id, "set": r.split, "script_type": r.script_type, "task_type": r.task_type}
+        row = {"essay_id": r.essay_id, "set": r.split, "script_type": r.script_type, "source": r.source,
+               "task_type": r.task_type}
         for run in range(1, RUNS + 1):
             s = sessions[(r.essay_id, run)]
             for c in CRITERIA:
@@ -365,6 +372,8 @@ def main():
                          "none (rubric only) or prototype (the prototype's saved prompt file)")
     ap.add_argument("--without-former-examples", action="store_true",
                     help="leave out the 6 Cambridge examples of 29 Oct, to grade the same 29 essays as that run")
+    ap.add_argument("--with-school", action="store_true",
+                    help="also grade the train + tune school essays in DATA_DIR/raw/schoolsamples_academic")
     ap.add_argument("--message-format", action="store_true",
                     help="with --examples prototype: send the instructions at the start of the message, as the "
                          "shared prototype page does (no system prompt, no enforced output format)")
@@ -383,7 +392,7 @@ def main():
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
     graded, examples, marker, described = load_essays(data, args.examples, args.without_former_examples,
-                                                      args.prompt_file)
+                                                      args.prompt_file, args.with_school)
     templates, schema = {t: None for t in TASK_TYPES}, SCHEMA
     if args.examples == "prototype":  # use the saved file exactly, nothing rebuilt here
         proto = load_prototype(data, args.prompt_file)
@@ -400,7 +409,7 @@ def main():
             (prompt_dir / f"{version_name}_{t}.txt").write_text(text, encoding="utf-8")
     sha = {t: hashlib.sha256(s.encode()).hexdigest()[:12] for t, s in prompts.items()}
 
-    counts = graded.groupby(["script_type", "split", "task_type"]).size()
+    counts = graded.groupby(["script_type", "source", "split", "task_type"]).size()
     print(f"Claude Code {version}: {claude}")
     print(f"Essays to grade:\n{counts.to_string()}")
     print(f"Sessions: {len(graded)} essays x {RUNS} runs = {len(graded) * RUNS}, {args.workers} at a time")
@@ -428,7 +437,8 @@ def main():
                 settings = s["settings"]
                 if (settings["prompt_sha256"] != sha or settings["model"] != MODEL
                         or settings.get("examples_set") != args.examples
-                        or settings.get("message_format", False) != args.message_format):
+                        or settings.get("message_format", False) != args.message_format
+                        or settings.get("with_school", False) != args.with_school):
                     sys.exit("The prompts or model changed since this run started: start a new run instead.")
             else:
                 sessions[(s["essay_id"], s["run"])] = s
@@ -440,7 +450,9 @@ def main():
                     "without_former_examples": args.without_former_examples,
                     "prompt_file": args.prompt_file if args.examples == "prototype" else None,
                     "message_format": args.message_format,
-                    "data_file": "clean/essays_cambridge.xlsx",
+                    "with_school": args.with_school,
+                    "data_file": "clean/essays_cambridge.xlsx"
+                                 + (" + raw/schoolsamples_academic" if args.with_school else ""),
                     "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
                     "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, "
                                  "--system-prompt-file, --no-session-persistence, Claude/Anthropic env vars removed"}
@@ -486,6 +498,7 @@ def main():
                          f"python src/writing/claude_cli_grader.py --examples {args.examples}"
                          + (" --without-former-examples" if args.without_former_examples else "")
                          + (" --message-format" if args.message_format else "")
+                         + (" --with-school" if args.with_school else "")
                          + (f" --prompt-file {args.prompt_file}" if args.prompt_file != PROTOTYPE_FILE else "")
                          + f" --workers {args.workers} --resume {stamp}")
     finally:

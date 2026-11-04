@@ -15,10 +15,17 @@ import re
 import sys
 from pathlib import Path
 
+import pandas as pd
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))  # so "shared" can be imported
+from shared.split import split_of  # noqa: E402
+
 FOLDER = "examples_school"
+# School essays that are graded and scored (never prompt examples): same file format as the examples.
+# question_id = SCHOOL-<file name> (Jamie, 3 Nov 2026): each school essay has its own question.
+SAMPLES_FOLDER = Path("raw") / "schoolsamples_academic"
 TASK_TYPES = ("T1_ACADEMIC", "T2")
 SOURCES = ("TEACHER_WRITTEN", "STUDENT_WITH_CONSENT")
 TARGET_BANDS = (4.0, 5.5, 7.0, 8.0)  # 4 per task, at about these bands
@@ -166,6 +173,29 @@ def usable_examples(data_dir):
     if empty:
         sys.exit(f"No school examples for {', '.join(empty)} in {folder(data_dir)}")
     return out
+
+
+def graded_samples(data_dir):
+    """The school essays to grade, one row per essay, in the Cambridge spreadsheet's columns.
+    The test set is dropped here, as soon as the files are read. Exits if any file has a problem."""
+    rows, bad = [], {}
+    for p in sorted((Path(data_dir) / SAMPLES_FOLDER).glob("T*.txt")):
+        if p.stem == "template":
+            continue
+        v, problems = read_example(p)
+        if problems:
+            bad[p.name] = problems
+            continue
+        qid = f"SCHOOL-{p.stem}"
+        rows.append({"essay_id": qid, "question_id": qid, "split": split_of(qid), "script_type": "CANDIDATE",
+                     "source": "SCHOOL", "task_type": v["TASK_TYPE"], "question_text": v["QUESTION"],
+                     "task1_visual_notes": v["VISUAL"], "essay_text": v["ESSAY"],
+                     "word_count": len(re.findall(r"[A-Za-z0-9'’-]+", v["ESSAY"])),  # as parse_cambridge_samples
+                     "overall_band": v["OVERALL_BAND"]})
+    if bad:
+        sys.exit(f"School sample file(s) with problems in {Path(data_dir) / SAMPLES_FOLDER}: {bad}")
+    df = pd.DataFrame(rows)
+    return df[df.split.isin(["train", "tune"])].reset_index(drop=True)  # never the test set
 
 
 def setup(data_dir, overwrite=False):
