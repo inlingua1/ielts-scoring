@@ -326,5 +326,16 @@ Before anyone builds the real app, test whether Claude can already mark like an 
   - The grader gives examiner 6.0, 6.5 and 7.0 essays nearly the same overall band (averages 6.16, 6.04, 6.31). It separates well at 3.5–5.5 and fairly at 7.5.
   - Best rule on train (add 0.5 when the grader gives 5.0 or above): train within half a band +1 to +2 essays, but exact -2 to -3 and bias -0.19 -> +0.28; tune worse on every measure (within 8 -> 7, exact 4 -> 2, QWK 0.84 -> 0.76).
 - Subagents now default to Sonnet (C:\Users\JamieToo\.claude\settings.json, user level, not in the repo); proofreading subagents are always started on Opus, since the proofreading method was validated with Opus.
+- **J (contrast examples): rejected, no real change: contrast examples didn't help the grader separate 6.0 from 7.0 on vocabulary or grammar (Jamie, 4 Nov 2026).**
+  - build_prototype_prompt.py `--variant J-contrast`: the school examples replaced by a 6.0/7.0 pair of Cambridge train essays per task, each with our own explanation of what separates them on LR and GRA. Everything else identical to H (checked). For testing only. Copy checks passed (descriptors and examiner comments).
+  - claude_cli_grader.py leaves out essays a prompt file lists in `example_essay_ids`. compare_claude_runs.py: `--same-essays` (scorecards on the essays graded in every run) and a table of LR and GRA bands for the 6.5–7.5 essays (printed only).
+  - Run claude_grading_20261104-2246 (50 candidate essays + 9 model answers), compared with H on the same 50 essays: results/claude_cli_compare_20261104-2306.json. Every measure within run-to-run variation of H; LR and GRA unchanged on 15 of the 18 essays at 6.5–7.5; school essays unchanged. 0 failed, 3 recovered, $8.64.
+  - The temporary scratchpad file undermarked.txt (essay extracts) was deleted.
+- **Summary: D, I, calibration and J all failed to fix the 6.0–7.0 separation. H stays the baseline and the planned final version** (docs/experiments.md).
+
+### Next session
+1. E (cheaper model): H with Sonnet 5.5 instead of Opus 5.5, everything else identical (Jamie, 4 Nov 2026).
+2. Awaiting a blind second marking of the 7 school essays before using them to tune anything.
+3. Still no Cambridge essays at band 8-9: more books or other sources needed.
 
 

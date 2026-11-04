@@ -23,6 +23,12 @@ file, prototype_grader_prompt_<NAME>.json. prototype_grader_prompt.json itself i
     I-next-up   check the next band up: one extra rating rule (RULE_NEXT_UP) after RULE_SEPARATE: for each
                 criterion, before settling on a band, check the positive features of the band above and award it if
                 the response meets them all. (Built on proto-v3-H; rejected, 4 Nov 2026.)
+    J-contrast  contrast pairs: the school examples are replaced by two Cambridge train essays per task (examiner
+                bands 6.0 and 7.0), each with our own explanation of what separates them on Lexical Resource and
+                Grammatical Range and Accuracy (range first, then the errors Band 7 still allows). Everything else is
+                as proto-v3-H. For testing only: Cambridge text never goes into the prototype page. The file lists
+                the essays in "example_essay_ids", and claude_cli_grader.py leaves them out of grading.
+                (Built on proto-v3-H; rejected, 4 Nov 2026.)
 
 proto-v3-H (2 Nov 2026) = proto-v2 plus experiment H, kept: one extra rating rule (RULE_SEPARATE) after the first,
 saying each criterion is judged wholly on its own, uneven profiles are normal, the four bands are not equal by
@@ -34,6 +40,7 @@ Run from the project folder, with (.venv) active:
     python src/writing/build_prototype_prompt.py --variant C-evidence
     python src/writing/build_prototype_prompt.py --variant D-top
     python src/writing/build_prototype_prompt.py --variant I-next-up
+    python src/writing/build_prototype_prompt.py --variant J-contrast
 Test the saved file with: python src/writing/claude_cli_grader.py --examples prototype --without-former-examples
 """
 import argparse
@@ -44,14 +51,16 @@ import re
 import sys
 from pathlib import Path
 
+import pandas as pd
 from dotenv import load_dotenv
 
 from baseline_scorer import ROOT, TASK_NAMES
 from descriptors import load_descriptors
 from school_examples import usable_examples
+from shared.split import split_of  # importable once school_examples has added src to the path
 
 VERSION = "proto-v3-H"  # change when any wording, example or the format changes
-VARIANTS = ("C-evidence", "D-top", "I-next-up")
+VARIANTS = ("C-evidence", "D-top", "I-next-up", "J-contrast")
 MODEL = "claude-opus-5-5"
 EFFORT = "high"
 OVERLAP_WORDS = 6
@@ -101,6 +110,86 @@ RULE_NEXT_UP = (
     "positive features for this criterion one at a time and ask whether the response shows each of them. If it "
     "shows them all and no [LIMIT] feature holds the criterion lower, give the higher band instead, then check the "
     "band above that in the same way. Stop at the first higher band where at least one positive feature is missing.")
+# Experiment J (variant J-contrast): replaces the school examples. Cambridge train essays, examiner bands 6.0 and 7.0
+# (chosen 4 Nov 2026 for a clear LR/GRA contrast; the essays H graded flat 6 are kept in the graded set).
+# Explanations in our own words, LR and GRA only: range first, then the errors.
+CONTRAST_EXAMPLES = {
+    "T1_ACADEMIC": {
+        "C2025A-Test2-Task1": (
+            "What separates this Band 6.0 response from the Band 7.0 one below lies mainly in vocabulary and "
+            "grammar.\n"
+            "Vocabulary (LR). Range first: the writer reaches beyond basic words with some apt choices for describing "
+            "change and position (\"relocated\", \"replaced\", \"sophisticated\", \"parking zone\", \"At the opposite "
+            "side of\"), and the meaning is clear almost everywhere. What keeps it below 7: spelling slips are "
+            "frequent rather than occasional (\"tipycal\", \"sourrounded\", \"Nowadeys\", \"easyer\", \"cottoges\", "
+            "\"truck\" for track, \"were\" for where), several word choices or forms are wrong (\"along the time\", "
+            "\"sheeps\", \"suffered changes\", \"replaced for\", \"Lot of things\"), and some words are repeated where "
+            "a more precise one was needed (\"situated\" three times, \"zone\").\n"
+            "Grammar (GRA). Range first: there is a real mix of structures: a conditional opening, passives (\"was "
+            "replaced\", \"were situated\"), \"used to\", and relative clauses (\"where the sheeps used to eat "
+            "grass\"). What keeps it below 7: the complex sentences are often faulty (\"Now is easyer to arrive any "
+            "place\", \"can be find\", \"At the opposite side of the truck, was the field\", \"everyone had to be "
+            "adjusted\"), so only a minority of sentences are free of errors. The reader still understands, which is "
+            "why this is 6 and not 5."),
+        "C2013A-Test1-Task1": (
+            "Compared with the Band 6.0 response above, this one is stronger mainly in vocabulary and grammar.\n"
+            "Vocabulary (LR). Range first: the writer chooses precise, less common terms and natural word "
+            "partnerships for the maps (\"central reception block\", \"vehicle track\", \"western accommodation "
+            "units\", \"areas of accommodation\", \"significant changes after this development\"), and there are no "
+            "spelling mistakes. Errors Band 7 still allows: a few word choices are imprecise or awkward (\"a huge "
+            "island\" for one about 250 metres long, \"the south sea of the island\", \"construction for tourism\"). "
+            "They are occasional and never make the reader stop.\n"
+            "Grammar (GRA). Range first: complex structures are used with control: relative clauses (\"which is "
+            "surrounded by a vehicle track\", \"where people can go sailing\"), a contrast with \"while\", a "
+            "participle phrase (\"A footpath connecting the western accommodation units also leads to the beach\"), "
+            "\"Not only ... but also\" and the present perfect. Most sentences have no errors. Errors Band 7 still "
+            "allows: a missing article (\"while first one is before\") and a faulty \"Not only\" sentence (\"Not only "
+            "lots of facilities are built\", which needs inversion and a perfect tense). These are a few slips in "
+            "otherwise accurate writing, and they do not get in the way of understanding.\n"
+            "The difference from the Band 6.0 response is not that this one is error-free. Here the range comes with "
+            "control, so errors are few and isolated; in the Band 6.0 response errors appear in most sentences and "
+            "spelling slips are frequent."),
+    },
+    "T2": {
+        "C2024A-Test4-Task2": (
+            "What separates this Band 6.0 response from the Band 7.0 one below lies mainly in vocabulary and "
+            "grammar.\n"
+            "Vocabulary (LR). Range first: the vocabulary is adequate for the topic, with some good choices "
+            "(\"extraordinary\", \"depending on their tastes\", \"a good suply of different food\", \"vegetarians\"), "
+            "so the meaning is always clear. What keeps it below 7: little of it is less common or idiomatic, some "
+            "words are vague or informal (\"all kind of stuff\"), the same phrases come back again and again (\"food "
+            "produced in other countries\", \"good idea\", \"good thing\"), some combinations are unnatural "
+            "(\"satisfied with their demands\", \"more closer to other culturies\"), and spelling slips are frequent "
+            "(\"choise\", \"suply\", \"especialy\", \"culturies\", \"unusial\").\n"
+            "Grammar (GRA). Range first: the writer attempts multi-clause sentences with \"when ... then\", relative "
+            "clauses (\"which they never buy before\", \"who like French products\"), modals and a passive (\"has "
+            "been delivered\"). What keeps it below 7: the complex sentences regularly contain errors of tense "
+            "(\"which they never buy before\"), articles and agreement (\"In this cases\", \"It is really useful "
+            "thing\", \"in very good expensive restaurant\"), word order (\"can be not so fresh\"), structure (\"the "
+            "way how\", \"provide people food\", \"more closer\") and punctuation (a sentence starting \"in some "
+            "cases\"). Errors appear in most sentences, though they rarely stop the reader understanding."),
+        "C2025A-Test4-Task2": (
+            "Compared with the Band 6.0 response above, this one is stronger mainly in vocabulary and grammar.\n"
+            "Vocabulary (LR). Range first: there are many less common and idiomatic items, mostly used precisely and "
+            "in a suitable style (\"keep up with modern fads\", \"a double-edged sword\", \"boasting their brand new "
+            "outfit\", \"in concert with\", \"impose new styles\", \"Moderation is the key\", \"influenced people's "
+            "tastes in clothing a great deal\", \"Looking on the bright side\"). Errors Band 7 still allows: a few "
+            "spelling slips (\"importent\", \"maintainig\", \"surpisingly\", \"voloptious\"), one informal phrase "
+            "(\"pretty much time\") and one wrong word pattern (\"dictate people how to look\"). The meaning is never "
+            "in doubt.\n"
+            "Grammar (GRA). Range first: a wide variety of complex structures is well controlled: a third "
+            "conditional question (\"Would blond hair ... have been so popular back in the day if it had not been "
+            "for ...\"), a reporting passive (\"is believed to be affected\"), participle clauses (\"boasting ...\", "
+            "\"making many men and women jealous\"), noun clauses (\"what is popular at the moment\") and \"not only "
+            "... but ... as well\". Many sentences have no errors. Errors Band 7 still allows: some missing commas, "
+            "a sentence starting with a small letter (\"world-wide\"), \"outfit\" for \"outfits\" and an awkward "
+            "passive (\"Fashions by many are believed to dictate\"). These do not get in the way of understanding.\n"
+            "The difference from the Band 6.0 response is not the absence of errors: both writers make spelling "
+            "slips and both attempt complex sentences. Here the less common words are precise and the complex "
+            "sentences mostly work, so errors are few; in the Band 6.0 response the wording is plainer and more "
+            "repetitive, and errors appear in most complex sentences."),
+    },
+}
 RULES_T1 = [
     "This is the Academic module. The chart, table, diagram, map or process is described to you in words because "
     "you cannot see it. Use that description to judge which key features the candidate picked out, whether the "
@@ -387,6 +476,45 @@ def examples_text(task_type, examples):
     return "\n\n".join(parts)
 
 
+def contrast_examples(data):
+    """{task type: [example values]} for J-contrast, from essays_cambridge.xlsx, in the order of CONTRAST_EXAMPLES
+    (6.0 first). Exits unless each is a train-set candidate essay at the expected band."""
+    df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx").set_index("essay_id")
+    out = {}
+    for t, chosen in CONTRAST_EXAMPLES.items():
+        out[t] = []
+        for (e, explanation), expected in zip(chosen.items(), (6.0, 7.0)):
+            r = df.loc[e]
+            if (split_of(r.question_id), r.script_type, r.task_type, r.overall_band) != ("train", "CANDIDATE", t,
+                                                                                         expected):
+                sys.exit(f"{e} is not a train-set {t} candidate essay at band {expected}")
+            out[t].append({"essay_id": e, "QUESTION": r.question_text,
+                           "VISUAL": "" if pd.isna(r.task1_visual_notes) else r.task1_visual_notes,
+                           "word_count": int(r.word_count), "ESSAY": r.essay_text,
+                           "OVERALL_BAND": float(r.overall_band), "EXPLANATION": explanation,
+                           "examiner_comment": r.examiner_comment})
+    return out
+
+
+def contrast_text(task_type, examples):
+    parts = [
+        "EXAMPLE RESPONSES: A BAND 6 AND A BAND 7 COMPARED",
+        f"Below are 2 responses to other {TASK_NAMES[task_type]} questions. An IELTS examiner gave the first an "
+        "overall band of 6.0 and the second 7.0. Each comes with an explanation of what separates the two on "
+        "Lexical Resource and Grammatical Range and Accuracy: the range the writing shows first, then its errors. "
+        "Use them only to calibrate how you apply the band criteria: they are not the response you are rating. The "
+        "examiner gave one overall band for each response, not separate criterion bands.",
+    ]
+    for i, v in enumerate(examples, start=1):
+        body = message_template(task_type).removesuffix("\n\nRate this response.").format(
+            question=v["QUESTION"], visual=v["VISUAL"], word_count=v["word_count"], essay=v["ESSAY"])
+        parts.append(f"<example number=\"{i}\">\n{body}\n\n"
+                     f"<examiner_overall_band>{v['OVERALL_BAND']:.1f}</examiner_overall_band>\n\n"
+                     f"<vocabulary_and_grammar_explained>\n{v['EXPLANATION']}\n</vocabulary_and_grammar_explained>\n"
+                     "</example>")
+    return "\n\n".join(parts)
+
+
 def output_schema(variant=None):
     def parts(keys):
         return {"type": "object", "properties": {c: {"type": "object", "properties": {k: {"type": "string"} for k in keys},
@@ -426,22 +554,29 @@ def main():
                  "or build a variant with --variant.")
     descriptors = load_descriptors(data / "reference" / "ielts_writing_band_descriptors.pdf")
     reference = " ".join(t for task in descriptors.values() for band in task.values() for t in band.values())
-    school = usable_examples(data)  # exits if any example file is incomplete
+    contrast = args.variant == "J-contrast"
+    school = contrast_examples(data) if contrast else usable_examples(data)  # exits if an example is unusable
 
     prompts, problems, example_matches = {}, {}, {}
     for t in TASK_TYPES:
         head, output = own_text(t, args.variant)
-        copied = copied_runs(head + "\n" + output + "\n" + message_template(t), reference)
+        explanations = "\n".join(v["EXPLANATION"] for v in school[t]) if contrast else ""
+        copied = copied_runs(head + "\n" + output + "\n" + message_template(t) + "\n" + explanations, reference)
+        if contrast:  # explanations in our own words: no run from the examiner's comment, apart from essay quotes
+            for v in school[t]:
+                essay = "".join(_letters(v["ESSAY"]))
+                copied += [f"{r} (examiner comment, {v['essay_id']})"
+                           for r in copied_runs(v["EXPLANATION"], v["examiner_comment"]) if r.replace(" ", "") not in essay]
         if copied:
             problems[t] = copied
-        examples = examples_text(t, school[t])
+        examples = contrast_text(t, school[t]) if contrast else examples_text(t, school[t])
         example_matches[t] = copied_runs(examples, reference)
         prompts[t] = f"{head}\n\n{examples}\n\n{output}"
 
     for t, runs in example_matches.items():
         if runs:
-            print(f"Note: {len(runs)} run(s) of {OVERLAP_WORDS} words in the {t} school examples match the "
-                  f"descriptors (teacher wording, not changed here):")
+            print(f"Note: {len(runs)} run(s) of {OVERLAP_WORDS} words in the {t} examples match the "
+                  f"descriptors ({'essay' if contrast else 'teacher'} wording, not changed here):")
             for r in runs:
                 print(f"    {r}")
     if problems:
@@ -461,6 +596,8 @@ def main():
         "user_message_templates": {t: message_template(t) for t in TASK_TYPES},
         "output_schema": output_schema(args.variant),
         "examples": {t: [f"band {v['OVERALL_BAND']:.1f}" for v in school[t]] for t in TASK_TYPES},
+        **({"example_essay_ids": [v["essay_id"] for t in TASK_TYPES for v in school[t]],
+            "for_testing_only": "contains Cambridge essays: never put into the prototype page"} if contrast else {}),
     }, indent=2, ensure_ascii=False), encoding="utf-8")
     for t, s in prompts.items():
         print(f"{t}: {len(s)} characters (about {len(s) // 4} tokens)")

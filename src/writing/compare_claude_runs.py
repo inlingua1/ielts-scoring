@@ -4,8 +4,10 @@ Compare one or more finished claude_cli_grader.py runs side by side on the same 
   - Same essays: the candidate essays graded in every run, each run's grading next to the others.
   - Former Cambridge examples: the 6 essays that were examples in the cli-v1 run (so not graded there),
     shown separately for each run that graded them.
+  - LR and GRA bands per grading for the essays the examiner gave 6.5-7.5 (printed only, not saved).
   - Scorecard per run (shared scorecard: accuracy per band, band 9.0 included), for all candidate essays the run
-    graded, then Cambridge and school essays separately; plus how many band 9 essays were graded 8 or above.
+    graded (with --same-essays: only those graded in every run), then Cambridge and school essays separately;
+    plus how many band 9 essays were graded 8 or above.
   - Model answer check for every run.
 
 Per grading: exact, within half a band, off by 1 band or more, average difference, bias at 6.5 and above, QWK;
@@ -77,6 +79,8 @@ def main():
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+", help="claude_grading_<stamp>.xlsx files, oldest first")
+    ap.add_argument("--same-essays", action="store_true",
+                    help="scorecards on the essays graded in every run only (e.g. when a run left out its examples)")
     args = ap.parse_args()
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
@@ -135,6 +139,16 @@ def main():
     for k, v in cons.items():
         print(f"  {k}: {v['same']} of {v['n']} ({v['same'] / v['n']:.0%})")
 
+    top = [e for e in same if 6.5 <= band(e) <= 7.5]
+    print(f"\n=== LR and GRA for the {len(top)} essays the examiner gave 6.5-7.5 (gradings: LR/GRA, overall) ===")
+    print(f"{'':<26}{'examiner':>9}" + "".join(f"{r['label']:>{max(30, len(r['label']) + 2)}}" for r in loaded))
+    for e in sorted(top, key=lambda e: (band(e), e)):
+        cells = [" | ".join(f"{x['LR']}/{x['GRA']} {task_band(x)}" for x in r["runs"][e]) for r in loaded]
+        print(f"{e:<26}{band(e):>9}" + "".join(f"{c:>{max(30, len(r['label']) + 2)}}" for c, r in zip(cells, loaded)))
+    for r in loaded:
+        avg = {c: np.mean([x[c] for e in top for x in r["runs"][e]]) for c in ("LR", "GRA")}
+        print(f"  {r['label']}: average LR {avg['LR']:.2f}, GRA {avg['GRA']:.2f}")
+
     former_out = {}
     for r in loaded:
         former = [e for e in FORMER_EXAMPLES if e in r["runs"]]
@@ -155,7 +169,7 @@ def main():
 
     cards = {}
     for r in loaded:
-        graded_ids = [e for e in sorted(cand(r["kinds"]))]
+        graded_ids = same if args.same_essays else sorted(cand(r["kinds"]))
         cards[r["label"]] = {}
         for group, src in (("all", None), ("cambridge", "CAMBRIDGE"), ("school", "SCHOOL")):
             ids = [e for e in graded_ids if src is None or df.loc[e, "source"] == src]

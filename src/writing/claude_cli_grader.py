@@ -26,7 +26,8 @@ The session gets a one-line neutral system prompt (MESSAGE_SYSTEM_PROMPT), since
 
 Grades train + tune candidate essays (minus any Cambridge examples) and the train + tune examiner model answers,
 twice each. --without-former-examples also leaves out the 6 Cambridge examples with the other sets, so a run grades
-the same 29 essays as the 29 Oct 2026 run. --with-school also grades the train + tune school essays in
+the same 29 essays as the 29 Oct 2026 run. A prompt file that lists "example_essay_ids" (variant J-contrast) has
+those essays left out too. --with-school also grades the train + tune school essays in
 DATA_DIR/raw/schoolsamples_academic (question_id SCHOOL-<file name>; never the prompt's examples).
 The test set is dropped as soon as the spreadsheet is read. The examiner bands of graded essays are never used here:
 compare_claude_grading.py reads them only after grading is finished.
@@ -330,6 +331,8 @@ def load_essays(data, example_set, without_former_examples=False, prompt_file=PR
         df = pd.concat([df, graded_samples(data)], ignore_index=True)
     leave_out = example_set == "cambridge" or without_former_examples
     example_ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]] if leave_out else []
+    if example_set == "prototype":  # a variant with Cambridge essays as examples (J-contrast) lists them
+        example_ids += load_prototype(data, prompt_file).get("example_essay_ids", [])
     graded = df[~df.essay_id.isin(example_ids) & df.task_type.isin(TASK_TYPES)
                 & ((df.script_type == "MODEL_ANSWER") | ((df.script_type == "CANDIDATE") & df.overall_band.notna()))]
     graded = graded.sort_values(["script_type", "essay_id"])[["essay_id", "split", "script_type", "source"]
