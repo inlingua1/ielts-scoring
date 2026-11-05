@@ -334,8 +334,20 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 - **Summary: D, I, calibration and J all failed to fix the 6.0–7.0 separation. H stays the baseline and the planned final version** (docs/experiments.md).
 
 ### Next session
-1. E (cheaper model): H with Sonnet 5.5 instead of Opus 5.5, everything else identical (Jamie, 4 Nov 2026).
+1. ~~E (cheaper model): H with Sonnet 5.5 instead of Opus 5.5, everything else identical (Jamie, 4 Nov 2026).~~ Done 5 Nov 2026: rejected (see session 14).
 2. Awaiting a blind second marking of the 7 school essays before using them to tune anything.
 3. Still no Cambridge essays at band 8-9: more books or other sources needed.
 
 
+## 5 Nov 2026: session 14 (experiment E, cheaper model)
+
+### Done
+- **E (Sonnet 5.5 instead of Opus 5.5): rejected: Sonnet 5.5 is clearly less accurate (Cambridge within half a band 74% vs 81–83%, QWK 0.68 vs 0.80), with larger under-marking at 6.5–7.5 and one model answer below 7.0; about half the cost (Jamie, 5 Nov 2026). The final grader stays on Opus 5.5.**
+  - build_prototype_prompt.py `--variant E-sonnet`: the proto-v3-H prompts unchanged (same sha), model claude-sonnet-5-5, effort high. claude_cli_grader.py now uses the model named in the prompt file (Opus 5.5 or Sonnet 5.5). (Committed as 16cef21, whose title says "Experiment J" by mistake.)
+  - Run claude_grading_20261105-1225 on the full set (54 candidate essays + 9 model answers), compared with H: results/claude_cli_compare_20261105-1242.json. 0 failed, 1 recovered, $5.20 (H $10.10).
+  - Sonnet marks lower almost everywhere (Cambridge average -0.45, H -0.17; 7.0 essays -1.1, H -0.85). LR and GRA on the 6.5–7.5 essays went down on 15 of 20 and up on none; the 6.0–7.0 essays are still bunched together. Consistency 33 of 54 (H 37). Model answers average 7.50 (H 8.17); C2023A-Test4-Task1 graded 6.5 once.
+
+### Next session
+1. F (fewer examples): H with 2 school examples per task instead of 4, one lower and one higher band (Jamie, 5 Nov 2026).
+2. Awaiting a blind second marking of the 7 school essays before using them to tune anything.
+3. Still no Cambridge essays at band 8-9: more books or other sources needed.
