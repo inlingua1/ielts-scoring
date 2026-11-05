@@ -30,7 +30,9 @@ file, prototype_grader_prompt_<NAME>.json. prototype_grader_prompt.json itself i
                 the essays in "example_essay_ids", and claude_cli_grader.py leaves them out of grading.
                 (Built on proto-v3-H; rejected, 4 Nov 2026.)
     E-sonnet    cheaper model: the proto-v3-H prompts unchanged, run on Sonnet 5.5 instead of Opus 5.5 (same effort).
-                claude_cli_grader.py uses the model named in the file. (4 Nov 2026.)
+                claude_cli_grader.py uses the model named in the file. (Rejected, 5 Nov 2026.)
+    F-two       fewer examples: 2 school examples per task instead of 4, one lower and one higher band
+                (FEWER_EXAMPLE_BANDS); everything else as proto-v3-H. (5 Nov 2026.)
 
 proto-v3-H (2 Nov 2026) = proto-v2 plus experiment H, kept: one extra rating rule (RULE_SEPARATE) after the first,
 saying each criterion is judged wholly on its own, uneven profiles are normal, the four bands are not equal by
@@ -44,6 +46,7 @@ Run from the project folder, with (.venv) active:
     python src/writing/build_prototype_prompt.py --variant I-next-up
     python src/writing/build_prototype_prompt.py --variant J-contrast
     python src/writing/build_prototype_prompt.py --variant E-sonnet
+    python src/writing/build_prototype_prompt.py --variant F-two
 Test the saved file with: python src/writing/claude_cli_grader.py --examples prototype --without-former-examples
 """
 import argparse
@@ -63,9 +66,10 @@ from school_examples import usable_examples
 from shared.split import split_of  # importable once school_examples has added src to the path
 
 VERSION = "proto-v3-H"  # change when any wording, example or the format changes
-VARIANTS = ("C-evidence", "D-top", "I-next-up", "J-contrast", "E-sonnet")
+VARIANTS = ("C-evidence", "D-top", "I-next-up", "J-contrast", "E-sonnet", "F-two")
 MODEL = "claude-opus-5-5"
 VARIANT_MODELS = {"E-sonnet": "claude-sonnet-5-5"}  # variants that change only the model
+FEWER_EXAMPLE_BANDS = (5.5, 8.0)  # F-two: the school examples kept per task (one lower, one higher band)
 EFFORT = "high"
 OVERLAP_WORDS = 6
 TASK_TYPES = ("T1_ACADEMIC", "T2")
@@ -560,6 +564,10 @@ def main():
     reference = " ".join(t for task in descriptors.values() for band in task.values() for t in band.values())
     contrast = args.variant == "J-contrast"
     school = contrast_examples(data) if contrast else usable_examples(data)  # exits if an example is unusable
+    if args.variant == "F-two":
+        school = {t: [v for v in school[t] if v["OVERALL_BAND"] in FEWER_EXAMPLE_BANDS] for t in TASK_TYPES}
+        if any(len(v) != len(FEWER_EXAMPLE_BANDS) for v in school.values()):
+            sys.exit(f"F-two needs one school example per task at each of the bands {FEWER_EXAMPLE_BANDS}")
 
     prompts, problems, example_matches = {}, {}, {}
     for t in TASK_TYPES:

@@ -347,7 +347,12 @@ Before anyone builds the real app, test whether Claude can already mark like an 
   - Run claude_grading_20261105-1225 on the full set (54 candidate essays + 9 model answers), compared with H: results/claude_cli_compare_20261105-1242.json. 0 failed, 1 recovered, $5.20 (H $10.10).
   - Sonnet marks lower almost everywhere (Cambridge average -0.45, H -0.17; 7.0 essays -1.1, H -0.85). LR and GRA on the 6.5–7.5 essays went down on 15 of 20 and up on none; the 6.0–7.0 essays are still bunched together. Consistency 33 of 54 (H 37). Model answers average 7.50 (H 8.17); C2023A-Test4-Task1 graded 6.5 once.
 
+- **F (fewer examples): rejected: 2 examples per task are slightly worse on most measures and saved nothing; the final grader keeps all 4 school examples (Jamie, 5 Nov 2026).**
+  - build_prototype_prompt.py `--variant F-two`: only the 5.5 and 8.0 school examples per task (FEWER_EXAMPLE_BANDS), word for word as in H; everything else identical (checked).
+  - Run claude_grading_20261105-1250 on the full set (stopped at the 5-hour usage limit after 102 of 126 gradings, resumed after the 17:20 reset), compared with H: results/claude_cli_compare_20261105-1821.json. 0 failed, 3 recovered, $10.68 (H $10.10), raised by the stop and resume.
+  - Within half a band 37 / 36 of 54 (H 38 / 39), Cambridge 79% / 77% (H 81% / 83%), QWK 0.67 / 0.64 (H 0.70 / 0.72); bands slightly lower; 7.0 essays unchanged; consistency 35 of 54 (H 37).
+
 ### Next session
-1. F (fewer examples): H with 2 school examples per task instead of 4, one lower and one higher band (Jamie, 5 Nov 2026).
+1. B (median of 3) from H's gradings: 4 more gradings per essay with the H setup, two independent medians of 3 (Jamie, 5 Nov 2026).
 2. Awaiting a blind second marking of the 7 school essays before using them to tune anything.
 3. Still no Cambridge essays at band 8-9: more books or other sources needed.
