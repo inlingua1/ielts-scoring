@@ -32,6 +32,8 @@ those essays left out too. --with-school also grades the train + tune school ess
 DATA_DIR/raw/schoolsamples_academic (question_id SCHOOL-<file name>; never the prompt's examples).
 The test set is dropped as soon as the spreadsheet is read. The examiner bands of graded essays are never used here:
 compare_claude_grading.py reads them only after grading is finished.
+--test-set is for the one final run of the chosen grader: it grades the test-set essays and model answers only
+(train and tune dropped instead), scored with test_set_check.py.
 
 Writes to DATA_DIR/clean/ (never into the repository):
     claude_grading_<stamp>_sessions.jsonl  one line per session, written as each finishes (used to resume)
@@ -47,6 +49,7 @@ Run from the project folder, with (.venv) active:
     python src/writing/claude_cli_grader.py --examples prototype --without-former-examples --workers 2
     python src/writing/claude_cli_grader.py --examples prototype --message-format --workers 2  # as the page sends it
     python src/writing/claude_cli_grader.py --examples prototype --message-format --with-school --workers 2
+    python src/writing/claude_cli_grader.py --examples prototype --message-format --with-school --test-set --workers 2
 """
 import argparse
 import hashlib
@@ -322,17 +325,18 @@ def load_prototype(data, name=PROTOTYPE_FILE):
     return p
 
 
-def load_essays(data, example_set, without_former_examples=False, prompt_file=PROTOTYPE_FILE, with_school=False):
+def load_essays(data, example_set, without_former_examples=False, prompt_file=PROTOTYPE_FILE, with_school=False,
+                sets=("train", "tune")):
     """(graded essays: input columns only, examples per task type, marker, examples description).
-    The test set is dropped first."""
+    Only the given sets are kept, first: the test set only for the final test-set run."""
     df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx")
     df["split"] = df.question_id.map(split_of)
-    df = df[df.split.isin(["train", "tune"])].copy()  # never the test set
+    df = df[df.split.isin(sets)].copy()
     df["task1_visual_notes"] = df.task1_visual_notes.fillna("")
     examples, marker, described = load_examples(data, df, example_set, prompt_file)
     df["source"] = "CAMBRIDGE"
     if with_school:
-        df = pd.concat([df, graded_samples(data)], ignore_index=True)
+        df = pd.concat([df, graded_samples(data, sets)], ignore_index=True)
     leave_out = example_set == "cambridge" or without_former_examples
     example_ids = [e for t in TASK_TYPES for e in CAMBRIDGE_EXAMPLES[t]] if leave_out else []
     if example_set == "prototype":  # a variant with Cambridge essays as examples (J-contrast) lists them
@@ -386,7 +390,12 @@ def main():
                          "shared prototype page does (no system prompt, no enforced output format)")
     ap.add_argument("--prompt-file", default=PROTOTYPE_FILE,
                     help=f"with --examples prototype: the prompt file in DATA_DIR/clean (default {PROTOTYPE_FILE})")
+    ap.add_argument("--test-set", action="store_true",
+                    help="the one final run: grade the test set only, with --examples prototype and the saved prompt")
     args = ap.parse_args()
+    if args.test_set and (args.examples != "prototype" or args.without_former_examples):
+        ap.error("--test-set goes with --examples prototype, without --without-former-examples")
+    sets = ("test",) if args.test_set else ("train", "tune")
     if (args.message_format or args.prompt_file != PROTOTYPE_FILE) and args.examples != "prototype":
         ap.error("--message-format and --prompt-file go with --examples prototype")
     if not args.probe and not args.examples:
@@ -399,7 +408,7 @@ def main():
 
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
     graded, examples, marker, described = load_essays(data, args.examples, args.without_former_examples,
-                                                      args.prompt_file, args.with_school)
+                                                      args.prompt_file, args.with_school, sets)
     templates, schema = {t: None for t in TASK_TYPES}, SCHEMA
     if args.examples == "prototype":  # use the saved file exactly, nothing rebuilt here
         proto = load_prototype(data, args.prompt_file)
@@ -447,7 +456,8 @@ def main():
                 if (settings["prompt_sha256"] != sha or settings["model"] != MODEL
                         or settings.get("examples_set") != args.examples
                         or settings.get("message_format", False) != args.message_format
-                        or settings.get("with_school", False) != args.with_school):
+                        or settings.get("with_school", False) != args.with_school
+                        or settings.get("graded_sets", ["train", "tune"]) != list(sets)):
                     sys.exit("The prompts or model changed since this run started: start a new run instead.")
             else:
                 sessions[(s["essay_id"], s["run"])] = s
@@ -460,6 +470,7 @@ def main():
                     "prompt_file": args.prompt_file if args.examples == "prototype" else None,
                     "message_format": args.message_format,
                     "with_school": args.with_school,
+                    "graded_sets": list(sets),
                     "data_file": "clean/essays_cambridge.xlsx"
                                  + (" + raw/schoolsamples_academic" if args.with_school else ""),
                     "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up); TO CONFIRM",
@@ -508,6 +519,7 @@ def main():
                          + (" --without-former-examples" if args.without_former_examples else "")
                          + (" --message-format" if args.message_format else "")
                          + (" --with-school" if args.with_school else "")
+                         + (" --test-set" if args.test_set else "")
                          + (f" --prompt-file {args.prompt_file}" if args.prompt_file != PROTOTYPE_FILE else "")
                          + f" --workers {args.workers} --resume {stamp}")
     finally:

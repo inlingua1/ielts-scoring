@@ -368,6 +368,20 @@ Before anyone builds the real app, test whether Claude can already mark like an 
 - Test-set check prepared (nothing graded): the test-set essays listed by ID, source and PDF page, with the ones Jamie still needs to check by hand against the page. Found from the IDs and check columns only; the PDF pages from the to-fix lists and from OCR'd heading lines (no essay text read).
 
 ### Next session
-1. Jamie: check the listed test-set essays against the page, then the final run on the test set (once).
+1. ~~Jamie: check the listed test-set essays against the page, then the final run on the test set (once).~~ Done 6 Nov 2026 (see below).
 2. Awaiting a blind second marking of the 7 school essays.
 3. Still no Cambridge essays at band 8-9.
+
+### Later on 6 Nov 2026: the final test-set run
+- claude_cli_grader.py `--test-set`: the one final run of the chosen grader; grades the test-set essays and model answers only (train and tune dropped instead). school_examples.py `graded_samples()` takes the sets to keep.
+- New `src/writing/test_set_check.py`: scores the `--test-set` run (shared scorecard for all, Cambridge and school essays, plus the model answer check); refuses a run that isn't the final grader or holds any train or tune essay. Writes totals only.
+- **Final test-set result (run claude_grading_20261106-1423, results/test_set_check_20261106-1428.json):** 10 candidate essays (9 Cambridge, 1 school) + 1 model answer, graded twice.
+  - Within half a band 8 of 10 on both gradings, exact 4 and 3, QWK 0.67, average -0.15 / -0.10. Same 4 bands on both gradings 8 of 10. Model answer 7.5 / 8.0 (not flagged). 0 failed. Cost $1.97.
+  - The 7.0 essay was graded 1.5 low and the 4.5 essay 1.0 high; the five 6.5 essays were all within half a band.
+  - **Caveats:** only 10 essays, mostly 6.5: always guessing 6.5 already gets 7 of 10 within half a band, so this set can't on its own show the grader beats guessing. Consistent with the 54-essay results (Cambridge 81–83% within half a band, guessing 53%).
+- docs/claude-grading-summary.md rewritten as the plain-English summary for Jamie's supervisor.
+
+### Next session
+1. Share docs/claude-grading-summary.md with the supervisor.
+2. Awaiting a blind second marking of the 7 school essays (school band 9s graded about 2 bands lower).
+3. Still no Cambridge essays at band 8-9, and very few at 4.0-4.5.

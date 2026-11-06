@@ -175,9 +175,10 @@ def usable_examples(data_dir):
     return out
 
 
-def graded_samples(data_dir):
+def graded_samples(data_dir, sets=("train", "tune")):
     """The school essays to grade, one row per essay, in the Cambridge spreadsheet's columns.
-    The test set is dropped here, as soon as the files are read. Exits if any file has a problem."""
+    Only the given sets are kept, as soon as the files are read: the test set only for the final test-set run.
+    Exits if any file has a problem."""
     rows, bad = [], {}
     for p in sorted((Path(data_dir) / SAMPLES_FOLDER).glob("T*.txt")):
         if p.stem == "template":
@@ -195,7 +196,7 @@ def graded_samples(data_dir):
     if bad:
         sys.exit(f"School sample file(s) with problems in {Path(data_dir) / SAMPLES_FOLDER}: {bad}")
     df = pd.DataFrame(rows)
-    return df[df.split.isin(["train", "tune"])].reset_index(drop=True)  # never the test set
+    return df[df.split.isin(sets)].reset_index(drop=True)
 
 
 def setup(data_dir, overwrite=False):
