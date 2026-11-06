@@ -353,6 +353,21 @@ Before anyone builds the real app, test whether Claude can already mark like an 
   - Within half a band 37 / 36 of 54 (H 38 / 39), Cambridge 79% / 77% (H 81% / 83%), QWK 0.67 / 0.64 (H 0.70 / 0.72); bands slightly lower; 7.0 essays unchanged; consistency 35 of 54 (H 37).
 
 ### Next session
-1. B (median of 3) from H's gradings: 4 more gradings per essay with the H setup, two independent medians of 3 (Jamie, 5 Nov 2026).
+1. ~~B (median of 3) from H's gradings~~ Done 6 Nov 2026 (session 15).
 2. Awaiting a blind second marking of the 7 school essays before using them to tune anything.
 3. Still no Cambridge essays at band 8-9: more books or other sources needed.
+
+## 6 Nov 2026: session 15 (experiment B, final Writing grader)
+
+### Done
+- **B (median of 3): rejected: median of 3 gives no accuracy gain and only a small consistency gain (about 2 essays) at 3x the cost (Jamie, 6 Nov 2026).**
+  - 2 new runs with exactly the H setup: claude_grading_20261105-2033 (stopped at the 5-hour usage limit after 104 of 126 gradings, resumed after the reset; $11.95) and claude_grading_20261106-0931 ($8.43). With H's run, 6 gradings per essay.
+  - New `src/writing/median_of_3.py`: two medians of 3 (criterion by criterion, one grading from each run), compared with H's single gradings; refuses run files whose setup differs. Results in results/median_of_3_20261106-0952.json.
+  - Cambridge within half a band 81% / 85% (H 81% / 83%), QWK 0.80 / 0.83 (H 0.80 / 0.81). Same overall band: medians 47 of 54, H's pair 50, any 2 single gradings 45.3 on average. $0.244 per essay against $0.081.
+- **Final Writing grader recorded (Jamie, 6 Nov 2026)** in docs/experiments.md and docs/project-brief.md: H prompt (proto-v3-H), Opus 5.5 at high effort, all 4 school examples per task, a single grading; the app saves results and returns the same result when identical text is resubmitted.
+- Test-set check prepared (nothing graded): the test-set essays listed by ID, source and PDF page, with the ones Jamie still needs to check by hand against the page. Found from the IDs and check columns only; the PDF pages from the to-fix lists and from OCR'd heading lines (no essay text read).
+
+### Next session
+1. Jamie: check the listed test-set essays against the page, then the final run on the test set (once).
+2. Awaiting a blind second marking of the 7 school essays.
+3. Still no Cambridge essays at band 8-9.
