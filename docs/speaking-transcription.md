@@ -69,6 +69,28 @@ Gaps of 1 second or more between two words inside a candidate turn are marked, e
 often runs into the silence after it). So a pause close to 1 second may be marked or missed wrongly, and pause
 lengths are approximate.
 
+## Hand check of the excerpts (17 Nov 2026)
+
+The three Part 2 excerpts (spk02, spk04, spk06; 711 words in all, about 6 minutes) were corrected by ear and compared
+word by word with Whisper's output. The corrected files are kept in `DATA_DIR/transcripts/excerpts/checked/`
+(never overwritten), and the full list is in `DATA_DIR/transcripts/excerpts/check_results.md`.
+
+| Excerpt | Words checked | a. made more correct | b. misheard | c. filler / repeat / false start | d. speaker |
+|---|---|---|---|---|---|
+| spk02_p2 | 166 | 1 | 1 | 0 | 0 |
+| spk04_p2 | 218 | 0 | 1 | 2 | 0 |
+| spk06_p2 | 327 | 0 | 1 | 0 | 0 |
+| **Total** | **711** | **1** | **3** | **2** | **0** |
+
+a = Whisper made the speech more correct than what was said; b = wrong word, a word added that nobody said, or real
+words left out; c = filler, repeat or false start missing or added; d = speaker label. One spelling-only change was
+listed but not counted.
+
+- Two of the three b's were one-word "sentences" Whisper invented, about 0.1 s long with 0% confidence.
+- One b and both c's came from one stretch of speech that Whisper skipped completely.
+- The excerpts only contain words labelled Candidate, so this check can't find examiner words that are missing
+  from them.
+
 ## Running it
 
 ```
