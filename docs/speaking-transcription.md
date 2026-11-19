@@ -91,6 +91,25 @@ listed but not counted.
 - The excerpts only contain words labelled Candidate, so this check can't find examiner words that are missing
   from them.
 
+## Flags for skipped or invented words
+
+The grader will be tested on Whisper's uncorrected output, as the app would produce it, so the transcripts are not
+corrected. `src/speaking/check_transcripts.py` only flags places to listen to, per recording. It reads the saved
+JSONs, never changes them, and saves its report as `DATA_DIR/transcripts/transcript_flags.txt`:
+
+- **Gaps of 3 seconds or more between two words inside a candidate turn** (Whisper may have skipped speech).
+- **Words with Whisper confidence below 10%.**
+
+First run (19 Nov 2026, 12 recordings):
+
+- **4 long gaps.** These include the 4.5 s gap where the hand check found skipped speech (spk04_p2). They also
+  include a 25 s gap in spk01_p1 Part 1 at 02:53–03:18, where the audio is at normal speech level throughout, so
+  about 25 s of the candidate's speech is probably missing from that transcript.
+- **153 low-confidence words.** About 117 are real fillers, back-channels or the "-" of a false start; Whisper is
+  often unsure of these, so this flag is noisy. It does catch the two words found invented in the hand check (both
+  0%). It also catches "Thanks for watching!" at the end of spk04_p2, a phrase Whisper is known to invent on near
+  silence.
+
 ## Running it
 
 ```
@@ -98,6 +117,7 @@ python src/speaking/transcribe.py                                  # all recordi
 python src/speaking/transcribe.py --only spk03_p2                  # one recording
 python src/speaking/transcribe.py --excerpts spk02 spk04 spk06     # all recordings, then the excerpts
 python src/speaking/transcribe.py --redo                           # transcribe again even if words are saved
+python src/speaking/check_transcripts.py                           # flag long gaps and low-confidence words
 ```
 
 A recording that can't be read (for example an incomplete copy) is skipped and reported.
