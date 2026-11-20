@@ -4,7 +4,7 @@ is finished, against the pass mark in docs/writing-batch1.md (set 20 Nov 2026, b
 
 Per run:
   - QWK of the overall band with the teacher's overall band ("Teacher overall" column), on half bands;
-  - standardised mean difference (SMD) = (v1 mean - teacher mean) / pooled SD, where pooled SD =
+  - standardised mean difference (SMD) = (grader mean - teacher mean) / pooled SD, where pooled SD =
     sqrt((SD_v1^2 + SD_teacher^2) / 2) over the whole batch. Each band group uses the same whole-batch SD (decided
     20 Nov 2026, before results: a group's own spread is too small with 2-6 essays). Groups are by the teacher's
     overall band: 4.0-5.5, 6.0-6.5, 7.0-7.5, 8.0-9.0; any essay below 4.0 is shown on its own;
@@ -54,11 +54,11 @@ def run_report(df, run):
     lines = [f"### Run {run} ({ok.sum()} essays)", "",
              f"- QWK of the overall band: **{qwk:.2f}** (pass line {QWK_MIN:.2f}: "
              f"{'met' if qwk >= QWK_MIN else 'NOT met'})",
-             f"- SMD overall: **{smd:+.2f}** (v1 mean {v1.mean():.2f}, teacher mean {t.mean():.2f}, "
+             f"- SMD overall: **{smd:+.2f}** (grader mean {v1.mean():.2f}, teacher mean {t.mean():.2f}, "
              f"pooled SD {sd:.2f}; pass line ±{SMD_MAX}: {'met' if abs(smd) <= SMD_MAX else 'NOT met'})",
              f"- Within half a band: **{(diff.abs() <= 0.5).mean():.0%}** ({(diff.abs() <= 0.5).sum()} of {len(diff)}); "
              f"off by 1.5 bands or more: **{(diff.abs() >= 1.5).sum()}**", "",
-             "| Band group (teacher) | Essays | Teacher mean | v1 mean | SMD | Pass line |", "|---|---|---|---|---|---|"]
+             "| Band group (teacher) | Essays | Teacher mean | Grader mean | SMD | Pass line |", "|---|---|---|---|---|---|"]
     groups = d.teacher.map(group_of)
     all_groups_met = True
     for name in [g[0] for g in GROUPS] + ["below 4.0"]:
@@ -72,7 +72,7 @@ def run_report(df, run):
         all_groups_met &= met or name == "below 4.0"
         lines.append(f"| {name} | {m.sum()} | {t[m].mean():.2f} | {v1[m].mean():.2f} | {g_smd:+.2f} | "
                      f"{'met' if met else 'NOT met'}{' (outside the pass mark)' if name == 'below 4.0' else ''} |")
-    lines += ["", "| Criterion | Within 1 band | Teacher mean | v1 mean |", "|---|---|---|---|"]
+    lines += ["", "| Criterion | Within 1 band | Teacher mean | Grader mean |", "|---|---|---|---|"]
     for c in CRITERIA:
         v, tc = d[f"run{run}_{c}"], d[f"teacher_{c}"]
         both = v.notna() & tc.notna()
@@ -105,7 +105,7 @@ def main():
         sys.exit(f"No teacher overall band for: {', '.join(df.essay_id[df.teacher.isna()])}")
 
     same = (df.run1_overall == df.run2_overall)
-    lines = [f"# Batch 1: frozen Writing grader v1 vs the teacher (run {args.stamp})", "",
+    lines = [f"# Batch 1: {'frozen Writing grader v1' if args.stamp[0].isdigit() else args.stamp.split('_')[0]} vs the teacher (run {args.stamp})", "",
              f"{len(df)} essays ({(df.task_type == 'T1_ACADEMIC').sum()} Task 1, {(df.task_type == 'T2').sum()} Task 2). "
              "Teacher bands are the \"Teacher overall\" column; v1's overall is the mean of its 4 criteria rounded to "
              "the nearest half band.", "",

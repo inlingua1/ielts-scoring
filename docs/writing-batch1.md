@@ -149,3 +149,40 @@ Graded twice on Batch 1 (practice set) exactly as v1 (`batch1_grade.py --prompt-
   4-criterion mean by only 0.25, and their CC, LR and GRA stay high (fix 2). Essays a little short now get a higher
   TA/TR (+0.29), including two Task 1 essays the teacher gave 5.0.
 - **Pass mark: still not met** (band-group SMD in both runs; overall SMD +0.19 / +0.16 is now over 0.15 as well).
+
+## v2-candidate-A2: narrower "no penalty" band (20 Nov 2026)
+
+A copy of candidate A with only the length rule in HOW TO RATE changed (owner's decision, after seeing candidate A
+on Batch 1). Built with `make_v2_candidate.py --candidate A2`; v1 checked unchanged.
+
+- Unchanged from A: the minimum (150 / 250), the [LIMIT] at 60% of the minimum or less (TA/TR no higher than 4),
+  and "length affects TA/TR only" (the official LR and GRA Band 3 lines kept).
+- Changed: "the shortfall alone is never a reason to lower TA/TR" now covers only a shortfall within 10% of the
+  minimum (Task 1: 135–149 words, Task 2: 225–249). Between 60% and 90% there is no length line, so TA/TR is
+  judged from the band criteria as in v1.
+
+Graded twice on Batch 1 exactly as before; full report:
+`DATA_DIR/results/batch1/batch1_20261120-1420_vs_v2-candidate-A_20261120-1528_and_v2-candidate-A2_20261120-1602.md`.
+
+| | v1 run 1 | v1 run 2 | A run 1 | A run 2 | A2 run 1 | A2 run 2 |
+|---|---|---|---|---|---|---|
+| QWK, overall band | 0.87 | 0.85 | 0.89 | 0.89 | 0.91 | 0.89 |
+| SMD, overall | +0.13 | +0.15 | +0.19 | +0.16 | +0.15 (0.146) | +0.08 |
+| SMD, 4.0–5.5 (6) | +0.54 | +0.61 | +0.52 | +0.46 | +0.46 | +0.46 |
+| SMD, 6.0–6.5 (2) | +0.40 | +0.41 | +0.39 | +0.59 | +0.40 | +0.40 |
+| SMD, 7.0–7.5 (5) | +0.00 | +0.08 | +0.16 | +0.08 | +0.16 | +0.00 |
+| SMD, 8.0–9.0 (6) | −0.27 | −0.34 | −0.20 | −0.20 | −0.26 | −0.33 |
+| Within half a band | 74% | 68% | 79% | 79% | 89% | 84% |
+| Off by 1.5 bands or more | 0 | 0 | 0 | 0 | 0 | 0 |
+| TA/TR within 1 band | 89% | 89% | 95% | 95% | 100% | 100% |
+| CC / LR / GRA within 1 band | 100 / 95 / 89% | 100 / 89 / 95% | 100 / 89 / 84% | 100 / 89 / 95% | 100 / 89 / 100% | 100 / 89 / 95% |
+
+- Same overall band in both runs: v1 84% (16 of 19), A 74% (14), A2 79% (15).
+- TA/TR difference (grader − teacher), mean of both runs: 4.0–5.5 +0.83 / +0.08 / +0.00 (v1 / A / A2);
+  6.0–6.5 +0.50 / +0.75 / +0.50; 7.0–7.5 −0.10 / +0.10 / +0.00; 8.0–9.0 −0.92 / −0.67 / −0.75.
+- Under-length essays: the 5 at 60% or less get TA/TR 4 in both runs, as with A. The essay 3 words short keeps A's
+  fix (TA 7, teacher 7.5; no length comment). The two Task 1 essays at 83–89% (teacher 5.0) are back to v1's TA 6
+  (A had raised one run of each to 7). One Task 2 essay at 76% got TA/TR 5 in one run (teacher 6, v1 6).
+- A2 is closer to the teacher than v1 and A on most measures, but the **pass mark is still not met**: the weak and
+  6.0–6.5 groups stay at about +0.4 to +0.5, and 8.0–9.0 at about −0.3. The length rule has done what it can; the
+  remaining weak-end gap is on CC, LR and GRA (fix 2 of the diagnosis).

@@ -1,15 +1,16 @@
 """
-Writing Batch 1 (practice set for v2): a v2 candidate side by side with frozen v1, both compared with the teacher.
+Writing Batch 1 (practice set for v2): one or more v2 candidates side by side with frozen v1, all compared with the
+teacher.
 Same measures as batch1_compare.py (QWK, SMD with the whole-set spread, band groups by the teacher's band), plus:
   - TA/TR difference (grader - teacher) per band group;
-  - each under-length essay (teacher's word count under 150 / 250): words, teacher TA/TR, v1 TA/TR, new TA/TR;
+  - each under-length essay (teacher's word count under 150 / 250): words, teacher TA/TR, each grader's TA/TR;
   - T1-2A (3 words short): its TA/TR and what the new feedback says about length.
 Uses only saved results (batch1_grade.py): no grading.
 
-Writes DATA_DIR/results/batch1/batch1_<v1 stamp>_vs_<candidate stamp>.md (never into the repository).
+Writes DATA_DIR/results/batch1/batch1_<v1 stamp>_vs_<candidate stamps joined by _and_>.md (never into the repository).
 
 Run from the project folder, with (.venv) active:
-    python src/writing/batch1_side_by_side.py 20261120-1420 v2-candidate-A_20261120-1600 [--marks <copy>]
+    python src/writing/batch1_side_by_side.py 20261120-1420 v2-candidate-A_20261120-1528 [more candidate runs] [--marks <copy>]
 """
 import argparse
 import json
@@ -64,7 +65,7 @@ def main():
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
     ap.add_argument("v1_stamp", help="v1's Batch 1 run, e.g. 20261120-1420")
-    ap.add_argument("new_stamp", help="the candidate's run, e.g. v2-candidate-A_20261120-1600")
+    ap.add_argument("new_stamps", nargs="+", help="one or more candidate runs, e.g. v2-candidate-A_20261120-1528")
     ap.add_argument("--marks", type=Path, help="a copy of teacher_marks.xlsx to read instead")
     args = ap.parse_args()
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
@@ -74,67 +75,72 @@ def main():
     marks = marks.dropna(subset=["Essay ID"]).rename(
         columns={"Essay ID": "essay_id", "Teacher overall": "teacher", "Word count": "words",
                  **{v: f"teacher_{k}" for k, v in TEACHER_CRITERIA.items()}})
-    old = load(out_dir, args.v1_stamp, marks, "v1_")
-    new = load(out_dir, args.new_stamp, marks, "new_")
-    df = old.merge(new[["essay_id"] + [c for c in new.columns if c.startswith("new_")]], on="essay_id")
-    name = args.new_stamp.split("_")[0]
+    # graders: (label, column prefix); v1 first, then each candidate named from its stamp
+    graders = [("v1", "g0_")] + [(s.split("_")[0], f"g{i}_") for i, s in enumerate(args.new_stamps, start=1)]
+    df = load(out_dir, args.v1_stamp, marks, "g0_")
+    for (_, prefix), stamp in zip(graders[1:], args.new_stamps):
+        new = load(out_dir, stamp, marks, prefix)
+        df = df.merge(new[["essay_id"] + [c for c in new.columns if c.startswith(prefix)]], on="essay_id")
+    names = [g[0] for g in graders]
 
     def as_grader(prefix):
         return df.rename(columns={c: c[len(prefix):] for c in df.columns if c.startswith(prefix)})
 
-    cols = {f"v1 run {r}": measures(as_grader("v1_"), r) for r in (1, 2)}
-    cols.update({f"{name} run {r}": measures(as_grader("new_"), r) for r in (1, 2)})
-    lines = [f"# Batch 1: {name} vs frozen v1 (runs {args.new_stamp} and {args.v1_stamp})", "",
+    cols = {f"{label} run {r}": measures(as_grader(prefix), r) for label, prefix in graders for r in (1, 2)}
+    lines = [f"# Batch 1: {', '.join(names[1:])} vs frozen v1 (runs {args.v1_stamp}, {', '.join(args.new_stamps)})", "",
              f"{len(df)} essays, each graded twice by each grader; compared with the teacher's \"Teacher overall\" "
              "band and criterion marks. SMD uses the whole-set spread; band groups are by the teacher's band. "
              "Pass lines: QWK at least 0.70, SMD within ±0.15 overall and in each group.", "",
              "| Measure | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
     for m in next(iter(cols.values())):
         lines.append(f"| {m} | " + " | ".join(c[m] for c in cols.values()) + " |")
-    for p, label in (("v1_", "v1"), ("new_", name)):
+    lines.append("")
+    for label, p in graders:
         same = (df[f"{p}run1_overall"] == df[f"{p}run2_overall"])
-        lines.append(f"\nConsistency, {label}: same overall band in both runs {same.mean():.0%} ({same.sum()} of {len(df)}).")
+        lines.append(f"- Consistency, {label}: same overall band in both runs {same.mean():.0%} ({same.sum()} of {len(df)}).")
 
     df["group"] = df.teacher.map(group_of)
-    for p in ("v1_", "new_"):
+    for _, p in graders:
         df[f"{p}ta"] = (df[f"{p}run1_TR_TA"] + df[f"{p}run2_TR_TA"]) / 2
     lines += ["", "## TA/TR difference (grader - teacher) per band group, mean of both runs", "",
-              f"| Group | Essays | v1 | {name} |", "|---|---|---|---|"]
+              "| Group | Essays | " + " | ".join(names) + " |", "|---" * (len(names) + 2) + "|"]
     for g in GROUP_NAMES:
         m = df.group == g
-        lines.append(f"| {g} | {m.sum()} | {(df.v1_ta[m] - df.teacher_TR_TA[m]).mean():+.2f} | "
-                     f"{(df.new_ta[m] - df.teacher_TR_TA[m]).mean():+.2f} |")
+        lines.append(f"| {g} | {m.sum()} | "
+                     + " | ".join(f"{(df[f'{p}ta'][m] - df.teacher_TR_TA[m]).mean():+.2f}" for _, p in graders) + " |")
 
     short = df[df.words < df.task_type.map(MIN_WORDS)]
     lines += ["", f"## Under-length essays ({len(short)} of {len(df)}, teacher's word count)", "",
-              f"| Essay | Words (teacher / v1 count) | Minimum | In the {name} cap | Teacher TA/TR | v1 TA/TR | "
-              f"{name} TA/TR |", "|---|---|---|---|---|---|---|"]
+              "| Essay | Words (teacher / v1 count) | Minimum | 60% cap | Teacher TA/TR | "
+              + " | ".join(f"{n} TA/TR" for n in names) + " |", "|---" * (len(names) + 5) + "|"]
     for r in short.itertuples():
         lines.append(f"| {r.essay_id} | {r.words:.0f} / {r.word_count_v1} | {MIN_WORDS[r.task_type]} | "
                      f"{'yes' if r.word_count_v1 <= CAP[r.task_type] else 'no'} | {r.teacher_TR_TA:.1f} | "
-                     f"{r.v1_run1_TR_TA}, {r.v1_run2_TR_TA} | {r.new_run1_TR_TA}, {r.new_run2_TR_TA} |")
+                     + " | ".join(f"{getattr(r, p + 'run1_TR_TA')}, {getattr(r, p + 'run2_TR_TA')}" for _, p in graders)
+                     + " |")
 
     r = df[df.essay_id == "T1-2A"].iloc[0]
     lines += ["", "## T1-2A (3 words short of 150)", "",
-              f"Teacher TA {r.teacher_TR_TA:.1f}; v1 TA {r.v1_run1_TR_TA}, {r.v1_run2_TR_TA}; "
-              f"{name} TA {r.new_run1_TR_TA}, {r.new_run2_TR_TA}. Overall: teacher {r.teacher:.1f}, v1 "
-              f"{r.v1_run1_overall:.1f}, {r.v1_run2_overall:.1f}; {name} {r.new_run1_overall:.1f}, "
-              f"{r.new_run2_overall:.1f}.", ""]
-    for run in (1, 2):
-        fb = r[f"new_run{run}_feedback"]
-        ta = json.loads(fb).get("TR_TA", {}) if isinstance(fb, str) and fb.startswith("{") else {}
-        said = sorted({m.group(0).strip() for m in LENGTH_WORDS.finditer(json.dumps(ta, ensure_ascii=False))})
-        lines.append(f"- {name} run {run}, TA feedback on length: " + (" / ".join(said) if said else "nothing"))
-        lines.append(f"  - holds back: {ta.get('holds_back', '(no feedback saved)')}")
+              f"Teacher TA {r.teacher_TR_TA:.1f}, overall {r.teacher:.1f}. "
+              + "; ".join(f"{label} TA {r[p + 'run1_TR_TA']}, {r[p + 'run2_TR_TA']}, overall "
+                          f"{r[p + 'run1_overall']:.1f}, {r[p + 'run2_overall']:.1f}" for label, p in graders) + ".", ""]
+    for label, p in graders[1:]:
+        for run in (1, 2):
+            fb = r[f"{p}run{run}_feedback"]
+            ta = json.loads(fb).get("TR_TA", {}) if isinstance(fb, str) and fb.startswith("{") else {}
+            said = sorted({m.group(0).strip() for m in LENGTH_WORDS.finditer(json.dumps(ta, ensure_ascii=False))})
+            lines.append(f"- {label} run {run}, TA feedback on length: " + (" / ".join(said) if said else "nothing"))
+            lines.append(f"  - holds back: {ta.get('holds_back', '(no feedback saved)')}")
 
     lines += ["", "## Per essay (overall band)", "",
-              f"| Essay | Teacher | v1 run 1 | v1 run 2 | {name} run 1 | {name} run 2 |", "|---|---|---|---|---|---|"]
+              "| Essay | Teacher | " + " | ".join(f"{n} run {k}" for n in names for k in (1, 2)) + " |",
+              "|---" * (2 * len(names) + 2) + "|"]
     for r in df.itertuples():
-        lines.append(f"| {r.essay_id} | {r.teacher:.1f} | {r.v1_run1_overall:.1f} | {r.v1_run2_overall:.1f} | "
-                     f"{r.new_run1_overall:.1f} | {r.new_run2_overall:.1f} |")
+        lines.append(f"| {r.essay_id} | {r.teacher:.1f} | "
+                     + " | ".join(f"{getattr(r, p + f'run{k}_overall'):.1f}" for _, p in graders for k in (1, 2)) + " |")
     report = "\n".join(lines) + "\n"
     print(report)
-    (out_dir / f"batch1_{args.v1_stamp}_vs_{args.new_stamp}.md").write_text(report, encoding="utf-8")
+    (out_dir / f"batch1_{args.v1_stamp}_vs_{'_and_'.join(args.new_stamps)}.md").write_text(report, encoding="utf-8")
 
 
 if __name__ == "__main__":
