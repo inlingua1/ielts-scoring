@@ -15,6 +15,16 @@ A check of the frozen [Writing grader v1](writing-grader-v1.md) on the school's 
 - **A test of frozen v1, not tuning.** Nothing in v1 (prompt, examples, model, settings, word-count method) is
   changed because of these essays, so reading the files before the run changes nothing.
 
+## Pass mark
+
+Pass mark, set 20 Nov 2026 before any results were seen. The grader passes if, across all test essays: quadratic
+weighted kappa with the teacher's overall bands is at least 0.70; agreement is no more than 0.10 below the
+teacher's own consistency (blind re-mark of about 10 essays, instead of a second marker); standardised mean
+difference is no more than 0.15, overall and within each band group (4.0–5.5, 6.0–6.5, 7.0–7.5, 8.0–9.0). Based on
+Williamson, Xi and Breyer (ETS, 2012); the one-teacher substitute and the band groups are our adaptations. Share
+within half a band is reported, not a pass line (reference: 53% for guessing the most common band, 80% for v1 on
+Cambridge). Batch 1 is small, so a borderline result goes on to Batch 2 rather than triggering changes.
+
 ## Files
 
 In `DATA_DIR/student_essays/` (never in the repository):
