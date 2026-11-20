@@ -1,0 +1,200 @@
+"""
+Writing check set Batch 1: grades the school's student essays with the FROZEN Writing grader v1
+(docs/writing-batch1.md, docs/writing-grader-v1.md). Not tuning: nothing about v1 is changed.
+
+v1 exactly as in its validation runs (claude_cli_grader.py --examples prototype --message-format, same functions):
+  - the prompt file is the frozen copy, DATA_DIR/frozen/writing_grader_v1/prototype_grader_prompt.json, and the
+    run stops if check_frozen_grader finds any change;
+  - each essay is graded twice (run 1 for all essays, then run 2), each time in a new, isolated claude -p session;
+  - word counts by v1's own method (as parse_cambridge_samples.py), not the teacher's.
+Each essay is sent with its question from questions/<question id>.txt and, for Task 1, the chart description from
+questions/<question id>_chart_facts.txt (never _chart.txt). teacher_marks.xlsx is never opened here; the
+sessions also run without DATA_DIR, in an empty folder, so they can't reach it. batch1_compare.py reads it after.
+
+Reads DATA_DIR/student_essays/ and writes to DATA_DIR/results/batch1/ (never into the repository):
+    batch1_<stamp>_sessions.jsonl   settings, then one line per session as it finishes (used to resume)
+    batch1_<stamp>.xlsx             one row per essay (bands, overall, feedback per run), when all are done
+
+Run from the project folder, with (.venv) active:
+    python src/writing/batch1_grade.py --dry-run           # reads the files, prints the plan: no sessions
+    python src/writing/batch1_grade.py                     # both runs
+    python src/writing/batch1_grade.py --resume <stamp>    # carry on after a stop (usage limit)
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+from dotenv import load_dotenv
+
+import claude_cli_grader as v1
+from baseline_scorer import ROOT
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "shared" can be imported
+from shared.check_frozen_grader import check  # noqa: E402
+from shared.scorecard import CRITERIA, task_band  # noqa: E402
+
+FROZEN = "writing_grader_v1"
+ESSAY_IDS = ["T1-1A", "T1-1B", "T1-2A", "T1-2B", "T1-5A", "T1-5B", "T1-8A", "T1-8B", "T1-8C",
+             "T2-2A", "T2-2B", "T2-6A", "T2-6B", "T2-6C", "T2-7A", "T2-7B", "T2-8A", "T2-8B", "T2-8C"]
+ID = re.compile(r"^(T[12])-(\d+)[A-Z]$")  # T1-8C: Task 1, question 8, student C -> question T1-Q1.8
+WORKERS = 2  # as in v1's validation runs
+
+
+def read_text(path):
+    """A text file as the school example files are read: surrounding blank space removed, at most one blank line."""
+    if not path.exists() or not path.read_text(encoding="utf-8-sig").strip():
+        sys.exit(f"Missing or empty: {path}")
+    return re.sub(r"\n{3,}", "\n\n", path.read_text(encoding="utf-8-sig").strip())
+
+
+def load_batch(folder):
+    rows = []
+    for essay_id in ESSAY_IDS:
+        task, number = ID.match(essay_id).groups()
+        question_id = f"{task}-Q{task[1]}.{number}"
+        essay = read_text(folder / "essays" / f"{essay_id}.txt")
+        rows.append({"essay_id": essay_id, "question_id": question_id,
+                     "task_type": "T1_ACADEMIC" if task == "T1" else "T2",
+                     "question_text": read_text(folder / "questions" / f"{question_id}.txt"),
+                     "task1_visual_notes": (read_text(folder / "questions" / f"{question_id}_chart_facts.txt")
+                                            if task == "T1" else ""),
+                     "word_count": len(re.findall(r"[A-Za-z0-9'’-]+", essay)),  # v1's method
+                     "essay_text": essay})
+    return pd.DataFrame(rows)
+
+
+def write_spreadsheet(path, graded, sessions, settings):
+    rows = []
+    for r in graded.itertuples():
+        row = {"essay_id": r.essay_id, "question_id": r.question_id, "task_type": r.task_type,
+               "word_count_v1": r.word_count}
+        for run in range(1, v1.RUNS + 1):
+            s = sessions[(r.essay_id, run)]
+            for c in CRITERIA:
+                row[f"run{run}_{c}"] = s["bands"][c] if s["bands"] else None
+            row[f"run{run}_overall"] = task_band(s["bands"]) if s["bands"] else None
+            row[f"run{run}_status"] = s["status"] + (f": {s['problem']}" if s["problem"] else "")
+            row[f"run{run}_warning"] = s["warning"]
+        for run in range(1, v1.RUNS + 1):
+            row[f"run{run}_feedback"] = sessions[(r.essay_id, run)]["feedback"]
+        rows.append(row)
+    with pd.ExcelWriter(path) as xl:
+        pd.DataFrame(rows).to_excel(xl, sheet_name="grades", index=False)
+        pd.DataFrame([{"setting": k, "value": json.dumps(v) if isinstance(v, (dict, list)) else v}
+                      for k, v in settings.items()]).to_excel(xl, sheet_name="settings", index=False)
+
+
+def main():
+    load_dotenv(ROOT / ".env")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true", help="read the files and print the plan: no sessions")
+    ap.add_argument("--resume", metavar="STAMP", help="carry on an earlier run, e.g. 20261120-1430")
+    args = ap.parse_args()
+    data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
+    frozen = data / "frozen" / FROZEN
+    problems = check(frozen)
+    if problems:
+        sys.exit(f"{FROZEN} has changed, so this is not v1. Stopped:\n  " + "\n  ".join(problems))
+    proto = json.loads((frozen / "prototype_grader_prompt.json").read_text(encoding="utf-8"))
+    v1.MODEL = proto["model"]  # used by every session's command and checked against the answering model
+    if v1.MODEL != "claude-opus-5-5" or proto["effort"] != v1.EFFORT:
+        sys.exit(f"Frozen prompt file is for {proto['model']} at {proto['effort']}, not v1's claude-opus-5-5 at high")
+    prompts, templates = proto["system_prompts"], proto["user_message_templates"]
+    sha = {t: hashlib.sha256(s.encode()).hexdigest()[:12] for t, s in prompts.items()}
+
+    graded = load_batch(data / "student_essays")
+    claude = v1.find_claude()
+    version = subprocess.run([claude, "--version"], capture_output=True, text=True).stdout.strip()
+    print(f"{FROZEN}: unchanged. Model {v1.MODEL}, effort {v1.EFFORT}, prompt hashes {sha}")
+    print(f"Claude Code {version}: {claude}")
+    print(f"Essays: {len(graded)} ({(graded.task_type == 'T1_ACADEMIC').sum()} Task 1, "
+          f"{(graded.task_type == 'T2').sum()} Task 2); sessions: {len(graded)} x {v1.RUNS} runs = "
+          f"{len(graded) * v1.RUNS}, {WORKERS} at a time")
+    for r in graded.itertuples():
+        print(f"  {r.essay_id:6} {r.question_id:8} {r.word_count:4} words (v1 count)"
+              + (f", chart {len(r.task1_visual_notes)} characters" if r.task1_visual_notes else ""))
+    if args.dry_run:
+        print("\nExample message (first essay), as sent after the instructions:\n")
+        print(v1.user_message(graded.iloc[0], templates[graded.iloc[0].task_type]))
+        print("\nDry run: no sessions started.")
+        return
+
+    out_dir = data / "results" / "batch1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = args.resume or datetime.now().strftime("%Y%m%d-%H%M")
+    log_path = out_dir / f"batch1_{stamp}_sessions.jsonl"
+    sessions = {}
+    if args.resume:
+        for line in log_path.read_text(encoding="utf-8").splitlines():
+            s = json.loads(line)
+            if "settings" in s:
+                settings = s["settings"]
+                if settings["prompt_sha256"] != sha or settings["model"] != v1.MODEL:
+                    sys.exit("The prompts or model changed since this run started: start a new run instead.")
+            else:
+                sessions[(s["essay_id"], s["run"])] = s
+        print(f"Resuming {stamp}: {len(sessions)} sessions already done")
+    else:
+        settings = {"date": datetime.now().isoformat(timespec="seconds"), "grader": FROZEN, "model": v1.MODEL,
+                    "effort": v1.EFFORT, "claude_code_version": version, "prompt_version": proto["version"],
+                    "prompt_sha256": sha, "prompt_file": f"frozen/{FROZEN}/prototype_grader_prompt.json",
+                    "message_format": True, "runs": v1.RUNS, "essays": ESSAY_IDS,
+                    "data": "student_essays/essays + questions (Task 1 chart: <question id>_chart_facts.txt)",
+                    "word_count": "v1's method: words and numbers matched by [A-Za-z0-9'’-]+",
+                    "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up)",
+                    "isolation": "claude -p in an empty temp folder, --safe-mode, --tools \"\", --strict-mcp-config, "
+                                 "--no-session-persistence, Claude/Anthropic env vars and DATA_DIR removed"}
+        with open(log_path, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"settings": settings}) + "\n")
+
+    lock, stop = threading.Lock(), threading.Event()
+
+    def grade(job):
+        run, r = job
+        if stop.is_set():
+            return
+        try:  # message format: no system prompt file is used, the instructions open the message
+            s = v1.run_session(claude, None, r, templates[r.task_type], proto["output_schema"], prompts[r.task_type])
+        except RuntimeError as e:
+            stop.set()
+            print(f"  STOPPED at {r.essay_id} run {run}: {e}")
+            return
+        s = {"essay_id": r.essay_id, "run": run, **s, "finished": datetime.now().isoformat(timespec="seconds")}
+        with lock:
+            sessions[(r.essay_id, run)] = s
+            with open(log_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(s, ensure_ascii=False) + "\n")
+            shown = (" ".join(f"{c}={s['bands'][c]}" for c in CRITERIA) + f" -> {task_band(s['bands'])}"
+                     if s["bands"] else f"FAILED: {s['problem']}") + (f"  (warning: {s['warning']})" if s["warning"] else "")
+            print(f"  [{len(sessions)}/{len(graded) * v1.RUNS}] run {run} {r.essay_id:<6} {shown}  ({s['seconds']} s)",
+                  flush=True)
+
+    for run in range(1, v1.RUNS + 1):  # all of run 1 first, then run 2
+        todo = [(run, r) for r in graded.itertuples() if (r.essay_id, run) not in sessions]
+        print(f"\nRun {run}: {len(todo)} sessions", flush=True)
+        with ThreadPoolExecutor(WORKERS) as pool:
+            list(pool.map(grade, todo))
+        if stop.is_set():
+            sys.exit(f"\nStopped. Finished sessions are saved. Carry on later with: "
+                     f"python src/writing/batch1_grade.py --resume {stamp}")
+
+    done = list(sessions.values())
+    out = out_dir / f"batch1_{stamp}.xlsx"
+    write_spreadsheet(out, graded, sessions, settings)
+    print(f"\nAll {len(done)} sessions done: {sum(s['status'] == 'ok' for s in done)} ok, "
+          f"{sum(s['status'] == 'failed' for s in done)} failed, {sum(bool(s['warning']) for s in done)} warnings "
+          f"({sum(bool(s.get('recovered')) for s in done)} recovered).")
+    print(f"Saved {out}")
+
+
+if __name__ == "__main__":
+    main()
