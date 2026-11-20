@@ -83,3 +83,30 @@ In `DATA_DIR/student_essays/` (never in the repository):
   only the chart type, labels and values). Telling the grader the overview could change Task Achievement scores,
   so facts-only versions were written: chart type, title, axes or labels, units, every value, and "approximate"
   where values are read off. Every figure is checked by hand against the charts before the run.
+
+## Diagnosis (20 Nov 2026)
+
+Batch 1 is now the practice set for v2. Why v1 marks weak essays high and strong essays low was checked from the
+saved results only (no grading, no change to v1 or its prompts), with `src/writing/batch1_diagnose.py`. The full
+report is `DATA_DIR/results/batch1/batch1_20261120-1420_diagnosis.md`.
+
+Causes, strongest evidence first:
+
+1. **Length.** v1's prompt has no minimum-length rule, only "20 words or fewer = Band 1". 12 of 19 essays are under
+   the minimum, and v1's feedback says so, but it doesn't lower the band for it: the five essays at about 60% of
+   the minimum or less got TA/TR 5 from v1 in both runs; the teacher gave four of them 4.0. v1 also takes a band
+   off two strong essays for small shortfalls (3 and 43 words) that the teacher ignores. TA/TR is the criterion
+   furthest off: +0.83 at 4.0-5.5, -0.92 at 8.0-9.0.
+2. **Benefit of the doubt for weak essays.** At 4.0-5.5 v1 is higher on every criterion (TA/TR +0.83, CC +0.58,
+   LR +0.58, GRA +0.42). Grouped by v1's own band, the gap stays (+0.67 at 4.0-5.5), so it is a real upward bias.
+3. **Task 1 strictness at the top** (2 essays): v1 finds no wrong or missing figures, but takes a band off for
+   listing data instead of selecting and comparing key features.
+4. **Half bands:** whole-band grading adds a fixed half-band error on the teacher's half marks (31 of 76), but
+   doesn't explain the direction of the pattern.
+5. **Examples:** not a cause at the weak end (two examples per task at 4.0-5.5); none above 8.0.
+6. **Playing safe at the top:** not supported. Grouped by v1's band, the top-end gap disappears (-0.04), so the
+   "strong essays low" result is mostly a grouping effect.
+
+Proposed first fixes for v2 (not built): a minimum-length rule for TA/TR (a cap for responses far under the
+minimum, to be confirmed with the teachers; no penalty for a small shortfall), and a downward check before giving
+Band 5 or 6 on any criterion. Any change makes v2, to be tested on Batch 2.
