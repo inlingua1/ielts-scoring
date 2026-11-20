@@ -186,3 +186,77 @@ Graded twice on Batch 1 exactly as before; full report:
 - A2 is closer to the teacher than v1 and A on most measures, but the **pass mark is still not met**: the weak and
   6.0–6.5 groups stay at about +0.4 to +0.5, and 8.0–9.0 at about −0.3. The length rule has done what it can; the
   remaining weak-end gap is on CC, LR and GRA (fix 2 of the diagnosis).
+
+## v2-candidate-B: band-below check for CC, LR and GRA (20 Nov 2026)
+
+A copy of candidate A2 with one rule added to HOW TO RATE in both prompts, straight after v1's "Award a band only
+when ..." rule (fix 2 of the diagnosis; `make_v2_candidate.py --candidate B`; v1 checked unchanged):
+
+> Coherence and Cohesion, Lexical Resource and Grammatical Range and Accuracy only (not Task Achievement / Task
+> Response): before giving Band 5 or Band 6 on one of these criteria, read that criterion's features for the band
+> below. If the response fits the band below at least as well, give the lower band. A response must fully fit the
+> positive features of a band to get it.
+
+Graded twice, exactly as before, on Batch 1 (B only; A2 already done) and on the original practice set (A2 and B:
+54 essays, 47 Cambridge and 7 school, train + tune only, plus the 9 examiner model answers for the model answer
+check; not the test set, not Batch 2). The two sets are reported separately, never pooled. Claude Code 2.1.322
+(v1's practice-set run 20261103-1015 used 2.1.314).
+
+**Decision rule, set by the owner before the results:** B replaces A2 only if (1) the Batch 1 4.0–5.5 gap shrinks,
+(2) on both sets QWK / within half a band and consistency stay about the same as A2, and (3) on both sets essays
+at 7.0+ don't drop on average. Otherwise A2 is the choice.
+
+### Batch 1 (19 essays, teacher's bands)
+
+Full report: `DATA_DIR/results/batch1/batch1_20261120-1420_vs_v2-candidate-A2_20261120-1602_and_v2-candidate-B_20261120-1628.md`.
+
+| | v1 run 1 | v1 run 2 | A2 run 1 | A2 run 2 | B run 1 | B run 2 |
+|---|---|---|---|---|---|---|
+| QWK, overall band | 0.87 | 0.85 | 0.91 | 0.89 | 0.93 | 0.89 |
+| SMD, overall | +0.13 | +0.15 | +0.15 | +0.08 | +0.08 | +0.02 |
+| SMD, 4.0–5.5 (6) | +0.54 | +0.61 | +0.46 | +0.46 | +0.32 | +0.33 |
+| SMD, 6.0–6.5 (2) | +0.40 | +0.41 | +0.40 | +0.40 | +0.39 | +0.39 |
+| SMD, 7.0–7.5 (5) | +0.00 | +0.08 | +0.16 | +0.00 | +0.08 | +0.00 |
+| SMD, 8.0–9.0 (6) | −0.27 | −0.34 | −0.26 | −0.33 | −0.26 | −0.39 |
+| Within half a band | 74% | 68% | 89% | 84% | 95% | 79% |
+| Off by 1.5 bands or more | 0 | 0 | 0 | 0 | 0 | 0 |
+| TA/TR / CC / LR / GRA within 1 band | 89/100/95/89% | 89/100/89/95% | 100/100/89/100% | 100/100/89/95% | 95/100/89/95% | 84/100/95/95% |
+
+- Same overall band in both runs: v1 84% (16 of 19), A2 79% (15), B 74% (14).
+- Difference (grader − teacher) at 4.0–5.5, v1 / A2 / B: TA/TR +0.83 / +0.00 / +0.00; CC +0.58 / +0.75 / +0.75;
+  LR +0.58 / +0.83 / +0.42; GRA +0.42 / +0.50 / +0.25. B lowers LR and GRA for weak essays, not CC.
+- Grouped by the grader's own band, the 4.0–5.5 SMD is +0.54 / +0.55 (v1), +0.40 / +0.40 (A2), +0.23 / +0.24 (B).
+- Essays at 7.0+ (11): average A2 7.61, B 7.57 (−0.05; teacher 7.77). B marks 3 of them lower than A2 (each by
+  half a band in one or both runs).
+
+### Original practice set (54 essays, examiner's or teacher's bands)
+
+Full report: `DATA_DIR/results/practice_20261103-1015_vs_20261120-1635_vs_20261120-1644.md`.
+
+| | v1 run 1 | v1 run 2 | A2 run 1 | A2 run 2 | B run 1 | B run 2 |
+|---|---|---|---|---|---|---|
+| QWK, overall band | 0.70 | 0.72 | 0.68 | 0.68 | 0.66 | 0.73 |
+| Within half a band | 70% | 72% | 70% | 72% | 69% | 70% |
+| Average difference | −0.43 | −0.43 | −0.40 | −0.42 | −0.41 | −0.41 |
+| Off by 1.5 bands or more | 6 | 6 | 6 | 6 | 8 | 6 |
+
+- Same overall band in both runs: v1 93% (50 of 54), A2 81% (44), B 76% (41).
+- Average difference per examiner band group, v1 / A2 / B: 4.0–5.5 (17) −0.01 / −0.01 / +0.00; 6.0–6.5 (17)
+  −0.06 / −0.06 / −0.10; 7.0–7.5 (14) −0.75 / −0.70 / −0.71; 8.0–9.0 (5) −2.35 / −2.30 / −2.15.
+- Essays at 7.0+ (19): average A2 6.51, B 6.54 (+0.03; examiner 7.63). B marks 2 of them lower than A2.
+- Model answer check: no answer below 7.0 for any grader (averages 8.17 / 8.19 / 8.00).
+
+### Decision: A2
+
+1. Batch 1 4.0–5.5 gap shrinks: **yes** (SMD +0.46 → +0.32 / +0.33).
+2. QWK / within half a band about the same: yes on both sets. Consistency: **lower on both** (Batch 1 79% → 74%,
+   practice set 81% → 76%).
+3. Essays at 7.0+ don't drop on average: practice set yes (+0.03), **Batch 1 no** (−0.05).
+
+B misses rule 3 on Batch 1 and is less consistent on both sets, so **A2 stays the choice**. The misses are small
+(−0.05 is about two half-band drops across 22 gradings), but the rule was set before the results and is applied as
+written.
+
+Note for later: both candidates are less consistent than v1 on the practice set (v1 93%, A2 81%, B 76% same overall
+band in both runs). Part of this may be the newer Claude Code version rather than the prompts; it is worth checking
+before v2 is frozen.

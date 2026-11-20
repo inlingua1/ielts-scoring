@@ -4,6 +4,9 @@ teacher.
 Same measures as batch1_compare.py (QWK, SMD with the whole-set spread, band groups by the teacher's band), plus:
   - TA/TR difference (grader - teacher) per band group;
   - each under-length essay (teacher's word count under 150 / 250): words, teacher TA/TR, each grader's TA/TR;
+  - CC, LR and GRA difference (grader - teacher) per band group;
+  - SMD per band group with essays grouped by each grader's own band as well;
+  - with 2+ candidates: essays at 7.0+ (teacher) that the last candidate marks lower than the one before;
   - T1-2A (3 words short): its TA/TR and what the new feedback says about length.
 Uses only saved results (batch1_grade.py): no grading.
 
@@ -108,6 +111,47 @@ def main():
         m = df.group == g
         lines.append(f"| {g} | {m.sum()} | "
                      + " | ".join(f"{(df[f'{p}ta'][m] - df.teacher_TR_TA[m]).mean():+.2f}" for _, p in graders) + " |")
+
+    for c in ("CC", "LR", "GRA"):
+        lines += ["", f"## {c} difference (grader - teacher) per band group, mean of both runs", "",
+                  "| Group | Essays | " + " | ".join(names) + " |", "|---" * (len(names) + 2) + "|"]
+        for g in GROUP_NAMES:
+            m = df.group == g
+            lines.append(f"| {g} | {m.sum()} | " + " | ".join(
+                f"{((df[f'{p}run1_{c}'][m] + df[f'{p}run2_{c}'][m]) / 2 - df[f'teacher_{c}'][m]).mean():+.2f}"
+                for _, p in graders) + " |")
+
+    lines += ["", "## SMD per band group, grouped by the grader's own band (whole-set spread, per run)", "",
+              "Each grader's gradings are grouped by the band that grader gave; the number of essays in each group is in "
+              "brackets.", "",
+              "| Group | " + " | ".join(f"{n} run {k}" for n in names for k in (1, 2)) + " |",
+              "|---" * (2 * len(names) + 1) + "|"]
+    for g in GROUP_NAMES:
+        cells = []
+        for _, p in graders:
+            for k in (1, 2):
+                v = df[f"{p}run{k}_overall"]
+                sd = math.sqrt((v.std(ddof=1) ** 2 + df.teacher.std(ddof=1) ** 2) / 2)
+                m = v.map(group_of) == g
+                cells.append(f"{(v[m].mean() - df.teacher[m].mean()) / sd:+.2f} ({m.sum()})" if m.any() else "(0)")
+        lines.append(f"| {g} | " + " | ".join(cells) + " |")
+
+    if len(graders) >= 3:
+        (a, pa), (b, pb) = graders[-2], graders[-1]
+        high = df[df.teacher >= 7.0]
+        ma = (high[f"{pa}run1_overall"] + high[f"{pa}run2_overall"]) / 2
+        mb = (high[f"{pb}run1_overall"] + high[f"{pb}run2_overall"]) / 2
+        lower = high[mb < ma]
+        lines += ["", f"## Essays at 7.0+ (teacher): {b} vs {a}", "",
+                  f"{len(high)} essays at 7.0+. Average overall: {a} {ma.mean():.2f}, {b} {mb.mean():.2f} "
+                  f"(change {mb.mean() - ma.mean():+.2f}; teacher {high.teacher.mean():.2f}). {b} marks {len(lower)} "
+                  f"of them lower than {a}" + (":" if len(lower) else "."), ""]
+        if len(lower):
+            lines += [f"| Essay | Teacher | {a} (run 1, run 2) | {b} (run 1, run 2) |", "|---|---|---|---|"]
+            for r in lower.itertuples():
+                lines.append(f"| {r.essay_id} | {r.teacher:.1f} | {getattr(r, pa + 'run1_overall'):.1f}, "
+                             f"{getattr(r, pa + 'run2_overall'):.1f} | {getattr(r, pb + 'run1_overall'):.1f}, "
+                             f"{getattr(r, pb + 'run2_overall'):.1f} |")
 
     short = df[df.words < df.task_type.map(MIN_WORDS)]
     lines += ["", f"## Under-length essays ({len(short)} of {len(df)}, teacher's word count)", "",

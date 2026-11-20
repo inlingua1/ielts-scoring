@@ -16,6 +16,10 @@ the HOW TO RATE length rule swapped. The 60% [LIMIT] stays; "never a reason to l
 within 10% of the minimum (Task 1: 135-149 words, Task 2: 225-249); between the two there is no extra length rule,
 so TA/TR is judged from the band criteria as in v1.
 
+v2-candidate-B (fix 2 of the Batch 1 diagnosis; owner, 20 Nov 2026): a copy of candidate A2's file with one rule
+added to HOW TO RATE, straight after v1's "Award a band only when ..." rule: before giving Band 5 or 6 on CC, LR or
+GRA (not TA/TR), check the band below and give the lower band if the response fits it at least as well.
+
 Writes DATA_DIR/clean/prototype_grader_prompt_<name>.json (run with batch1_grade.py --prompt-file) and, for reading,
 DATA_DIR/clean/claude_grading_prompts/<name>_<task type>.txt.
 
@@ -24,6 +28,8 @@ Run from the project folder, with (.venv) active:
     python src/writing/make_v2_candidate.py                            # build candidate A
     python src/writing/make_v2_candidate.py --candidate A2 --show      # print A2's length rule only
     python src/writing/make_v2_candidate.py --candidate A2             # build A2 from candidate A's file
+    python src/writing/make_v2_candidate.py --candidate B --show       # print B's addition only
+    python src/writing/make_v2_candidate.py --candidate B              # build B from candidate A2's file
 """
 import argparse
 import hashlib
@@ -44,6 +50,8 @@ NAME = "v2-candidate-A"
 MINIMUM = {"T1_ACADEMIC": 150, "T2": 250}
 CRITERION = {"T1_ACADEMIC": "Task Achievement", "T2": "Task Response"}
 TWENTY_WORDS = "- A response of 20 words or fewer gets Band 1 on all four criteria.\n"
+FULL_FIT = ("- Award a band only when the response shows every positive feature listed for that band on that criterion. "
+            "If even one is missing, go down until you reach a band whose features the response meets in full.\n")
 
 
 def capped(task):
@@ -76,6 +84,14 @@ def length_rule_a2(task):
             f"or Grammatical Range and Accuracy. The 20-word rule above still applies to all four criteria.\n")
 
 
+def band_below_check(task):
+    """Candidate B: added to HOW TO RATE straight after v1's FULL_FIT rule."""
+    return ("- Coherence and Cohesion, Lexical Resource and Grammatical Range and Accuracy only (not "
+            f"{CRITERION[task]}): before giving Band 5 or Band 6 on one of these criteria, read that criterion's "
+            "features for the band below. If the response fits the band below at least as well, give the lower band. "
+            "A response must fully fit the positive features of a band to get it.\n")
+
+
 def band4_limit(task):
     """Added to the end of Band 4 of the first criterion (TA/TR)."""
     return f"  - [LIMIT] The response is {capped(task)} words or fewer (60% of the {MINIMUM[task]}-word minimum or less).\n"
@@ -101,7 +117,7 @@ def build(prompt, task):
 def main():
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--candidate", choices=("A", "A2"), default="A", help="which candidate to build (default A)")
+    ap.add_argument("--candidate", choices=("A", "A2", "B"), default="A", help="which candidate to build (default A)")
     ap.add_argument("--show", action="store_true", help="print the additions only, write nothing")
     args = ap.parse_args()
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
@@ -115,6 +131,9 @@ def main():
             if args.candidate == "A2":
                 print(f"===== {t}: replaces candidate A's length rule in HOW TO RATE\n{length_rule_a2(t)}")
                 continue
+            if args.candidate == "B":
+                print(f"===== {t}: after \"{FULL_FIT.strip()}\" in HOW TO RATE\n{band_below_check(t)}")
+                continue
             print(f"===== {t}: after \"{TWENTY_WORDS.strip()}\" in HOW TO RATE\n{length_rule(t)}")
             print(f"===== {t}: at the end of {CRITERION[t]} Band 4\n{band4_limit(t)}")
         return
@@ -122,6 +141,9 @@ def main():
     if args.candidate == "A":
         base = v1
         prompts = {t: build(s, t) for t, s in v1["system_prompts"].items()}
+    elif args.candidate == "B":  # a copy of candidate A2's saved file with one rule added
+        base = json.loads((data / "clean" / "prototype_grader_prompt_v2-candidate-A2.json").read_text(encoding="utf-8"))
+        prompts = {t: insert_once(s, FULL_FIT, band_below_check(t)) for t, s in base["system_prompts"].items()}
     else:  # A2: a copy of candidate A's saved file with only the length rule swapped
         base = json.loads((data / "clean" / f"prototype_grader_prompt_{NAME}.json").read_text(encoding="utf-8"))
         prompts = {}
@@ -132,7 +154,7 @@ def main():
     sha = {t: hashlib.sha256(s.encode()).hexdigest()[:12] for t, s in prompts.items()}
     candidate = {**base, "version": name,
                  "variant_of": (f"{v1['version']} (frozen {FROZEN})" if args.candidate == "A"
-                                else f"{NAME} (built from frozen {FROZEN})"),
+                                else f"{base['version']} (built from frozen {FROZEN})"),
                  "built_by": "src/writing/make_v2_candidate.py", "prompt_sha256": sha, "system_prompts": prompts}
     out = data / "clean" / f"prototype_grader_prompt_{name}.json"
     if out.exists():
