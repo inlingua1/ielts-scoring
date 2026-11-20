@@ -11,14 +11,20 @@ Each essay is sent with its question from questions/<question id>.txt and, for T
 questions/<question id>_chart_facts.txt (never _chart.txt). teacher_marks.xlsx is never opened here; the
 sessions also run without DATA_DIR, in an empty folder, so they can't reach it. batch1_compare.py reads it after.
 
+--prompt-file grades with a v2 candidate instead (DATA_DIR/clean/prototype_grader_prompt_<name>.json, built from
+v1 by make_v2_candidate.py) in exactly the same way; v1 is still checked first, and the candidate must keep v1's
+model, effort, message templates and output format.
+
 Reads DATA_DIR/student_essays/ and writes to DATA_DIR/results/batch1/ (never into the repository):
     batch1_<stamp>_sessions.jsonl   settings, then one line per session as it finishes (used to resume)
     batch1_<stamp>.xlsx             one row per essay (bands, overall, feedback per run), when all are done
+With --prompt-file the stamp starts with the candidate's name, e.g. batch1_v2-candidate-A_20261120-1600.xlsx.
 
 Run from the project folder, with (.venv) active:
     python src/writing/batch1_grade.py --dry-run           # reads the files, prints the plan: no sessions
     python src/writing/batch1_grade.py                     # both runs
     python src/writing/batch1_grade.py --resume <stamp>    # carry on after a stop (usage limit)
+    python src/writing/batch1_grade.py --prompt-file prototype_grader_prompt_v2-candidate-A.json
 """
 import argparse
 import hashlib
@@ -98,6 +104,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="read the files and print the plan: no sessions")
     ap.add_argument("--resume", metavar="STAMP", help="carry on an earlier run, e.g. 20261120-1430")
+    ap.add_argument("--prompt-file", help="a v2 candidate in DATA_DIR/clean, e.g. "
+                                          "prototype_grader_prompt_v2-candidate-A.json (default: frozen v1)")
     args = ap.parse_args()
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
     frozen = data / "frozen" / FROZEN
@@ -105,6 +113,13 @@ def main():
     if problems:
         sys.exit(f"{FROZEN} has changed, so this is not v1. Stopped:\n  " + "\n  ".join(problems))
     proto = json.loads((frozen / "prototype_grader_prompt.json").read_text(encoding="utf-8"))
+    prompt_file = f"frozen/{FROZEN}/prototype_grader_prompt.json"
+    if args.prompt_file:
+        v1_proto, prompt_file = proto, f"clean/{args.prompt_file}"
+        proto = json.loads((data / prompt_file).read_text(encoding="utf-8"))
+        same = ("model", "effort", "user_message_templates", "output_schema")
+        if FROZEN not in str(proto.get("variant_of")) or any(proto[k] != v1_proto[k] for k in same):
+            sys.exit(f"{args.prompt_file} is not a v1-based candidate with v1's {', '.join(same)}: stopped.")
     v1.MODEL = proto["model"]  # used by every session's command and checked against the answering model
     if v1.MODEL != "claude-opus-5-5" or proto["effort"] != v1.EFFORT:
         sys.exit(f"Frozen prompt file is for {proto['model']} at {proto['effort']}, not v1's claude-opus-5-5 at high")
@@ -114,7 +129,8 @@ def main():
     graded = load_batch(data / "student_essays")
     claude = v1.find_claude()
     version = subprocess.run([claude, "--version"], capture_output=True, text=True).stdout.strip()
-    print(f"{FROZEN}: unchanged. Model {v1.MODEL}, effort {v1.EFFORT}, prompt hashes {sha}")
+    print(f"{FROZEN}: unchanged. Grading with {proto['version']} ({prompt_file}).")
+    print(f"Model {v1.MODEL}, effort {v1.EFFORT}, prompt hashes {sha}")
     print(f"Claude Code {version}: {claude}")
     print(f"Essays: {len(graded)} ({(graded.task_type == 'T1_ACADEMIC').sum()} Task 1, "
           f"{(graded.task_type == 'T2').sum()} Task 2); sessions: {len(graded)} x {v1.RUNS} runs = "
@@ -130,7 +146,7 @@ def main():
 
     out_dir = data / "results" / "batch1"
     out_dir.mkdir(parents=True, exist_ok=True)
-    stamp = args.resume or datetime.now().strftime("%Y%m%d-%H%M")
+    stamp = args.resume or ((f"{proto['version']}_" if args.prompt_file else "") + datetime.now().strftime("%Y%m%d-%H%M"))
     log_path = out_dir / f"batch1_{stamp}_sessions.jsonl"
     sessions = {}
     if args.resume:
@@ -144,9 +160,10 @@ def main():
                 sessions[(s["essay_id"], s["run"])] = s
         print(f"Resuming {stamp}: {len(sessions)} sessions already done")
     else:
-        settings = {"date": datetime.now().isoformat(timespec="seconds"), "grader": FROZEN, "model": v1.MODEL,
+        settings = {"date": datetime.now().isoformat(timespec="seconds"),
+                    "grader": proto["version"] if args.prompt_file else FROZEN, "model": v1.MODEL,
                     "effort": v1.EFFORT, "claude_code_version": version, "prompt_version": proto["version"],
-                    "prompt_sha256": sha, "prompt_file": f"frozen/{FROZEN}/prototype_grader_prompt.json",
+                    "prompt_sha256": sha, "prompt_file": prompt_file,
                     "message_format": True, "runs": v1.RUNS, "essays": ESSAY_IDS,
                     "data": "student_essays/essays + questions (Task 1 chart: <question id>_chart_facts.txt)",
                     "word_count": "v1's method: words and numbers matched by [A-Za-z0-9'’-]+",
@@ -185,7 +202,8 @@ def main():
             list(pool.map(grade, todo))
         if stop.is_set():
             sys.exit(f"\nStopped. Finished sessions are saved. Carry on later with: "
-                     f"python src/writing/batch1_grade.py --resume {stamp}")
+                     f"python src/writing/batch1_grade.py --resume {stamp}"
+                     + (f" --prompt-file {args.prompt_file}" if args.prompt_file else ""))
 
     done = list(sessions.values())
     out = out_dir / f"batch1_{stamp}.xlsx"
