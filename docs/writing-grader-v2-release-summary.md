@@ -73,7 +73,8 @@ Where two numbers are shown, they are run 1 / run 2.
   Code, not the app. Once the app is built, the test essays must be re-run through it; if its marks differ, they need
   re-testing.
 - **Same essay, same score:** The original target (same essay, same score every time) is not met: a fresh marking
-  gives a different band about 1 time in 5. Saved results ensure an identical resubmission gets the same band. (Batch
+  gives a different band about 1 time in 5. The app will save each result so that an identical resubmission gets the
+same band (a requirement for the developer; in the prototype it lasts only for one visit). (Batch
   2: 3 of 19 essays got a different band on the second marking; both batches: 7 of 38.)
 - **Weak essays are marked a little high:** about 0.3 of a band above the teacher at Bands 4.0–5.5 (about 0.5 across
   both batches). It holds when essays are grouped by v2's own band, so it is a real lean.
@@ -102,8 +103,9 @@ Where two numbers are shown, they are run 1 / run 2.
 
 ## Recommendation and cost
 
-Recommendation: release as a labelled estimate with the disclaimer and saved results. Optional: teacher review for
-essays marked 6.0 or above, where v2 overmarks. Cost: about US$0.08 per essay.
+Recommendation: release as a labelled estimate with the disclaimer and saved results. Optional: teacher review when
+v2 gives 6.0–7.5. That's where it overmarks; most essays the teacher put at 6.0–6.5 were marked 7.0–7.5 by v2.
+Cost: about US$0.08 per essay.
 
 The cost is per marking, as reported by Claude Code (US$0.082–0.083 across v2's runs). The app will call the API
 directly, so its cost should be checked once it is built.
