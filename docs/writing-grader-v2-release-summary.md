@@ -7,11 +7,18 @@ meet every check we set before testing.
 
 - **The grader:** Writing grader v2, frozen on 23 Nov 2026 and unchanged since. It is v1 plus one rule: a Task 1
   answer of 90 words or fewer, or a Task 2 answer of 150 or fewer, gets at most Band 4 for Task Achievement / Task
-  Response. Claude Opus 5.5, Claude Code 2.1.322.
+  Response. An answer within 10% of the minimum is not marked down for length. Claude Opus 5.5, Claude Code
+  2.1.322.
 - **The test (Batch 2):** 19 real student essays from our school (10 Task 1, 9 Task 2), each marked blind by one
   teacher, never used while building v2. Each essay was graded twice by v2, in separate sessions. Run once only.
 - **Also seen:** Batch 1 (19 more student essays, used to design the v2 rule, so not an independent test) and the
   54-essay practice set (Cambridge and school essays).
+
+## What was tried
+
+v1 failed the Batch 1 checks (weak essays about +0.7 band). A diagnosis found no minimum-length rule; adding one
+gave v2. A second rule for the other criteria was tried and rejected because it made marking less consistent (it
+also slightly lowered strong essays).
 
 ## Checks set before testing, and the result
 
@@ -57,11 +64,17 @@ Where two numbers are shown, they are run 1 / run 2.
 - **Close on most essays:** within half a band of the teacher for 14–15 of 19 essays (74–79%), against 53% for
   always guessing the most common band. One essay of 19 was 1.5 bands off; none further.
 - **Stable:** the same overall band in both runs for 16 of 19 essays (84%).
-- **Doesn't under-mark very good writing:** 9 examiner model answers all got 7.0 or more (average 8.1).
+- **Recognises very good writing:** 9 examiner model answers all got 7.0 or more.
 - **The new length rule works:** very short Task 2 answers got Band 4 for Task Response, as the teacher gave them.
 
 ## Limitations
 
+- **Measured through Claude Code, not the app (the most important gap):** All figures were measured through Claude
+  Code, not the app. Once the app is built, the test essays must be re-run through it; if its marks differ, they need
+  re-testing.
+- **Same essay, same score:** The original target (same essay, same score every time) is not met: a fresh marking
+  gives a different band about 1 time in 5. Saved results ensure an identical resubmission gets the same band. (Batch
+  2: 3 of 19 essays got a different band on the second marking; both batches: 7 of 38.)
 - **Weak essays are marked a little high:** about 0.3 of a band above the teacher at Bands 4.0–5.5 (about 0.5 across
   both batches). It holds when essays are grouped by v2's own band, so it is a real lean.
 - **Too high around 6.0–6.5:** only 4 essays across both batches, but all 4 were marked higher, on average 0.9 of a
@@ -86,6 +99,14 @@ Where two numbers are shown, they are run 1 / run 2.
 > band of our teachers' marks, but it can be a band or more out. Around band 6.0–6.5, it tends to mark too high,
 > sometimes by a full band. It also marks weaker essays slightly high and rarely gives the very top bands. Use it
 > as practice feedback, and ask a teacher for a confirmed band, especially before booking your test.
+
+## Recommendation and cost
+
+Recommendation: release as a labelled estimate with the disclaimer and saved results. Optional: teacher review for
+essays marked 6.0 or above, where v2 overmarks. Cost: about US$0.08 per essay.
+
+The cost is per marking, as reported by Claude Code (US$0.082–0.083 across v2's runs). The app will call the API
+directly, so its cost should be checked once it is built.
 
 ## Details
 
