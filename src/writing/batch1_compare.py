@@ -37,6 +37,9 @@ from shared.scorecard import CRITERIA, _qwk  # noqa: E402
 TEACHER_CRITERIA = {"TR_TA": "TA / TR", "CC": "CC", "LR": "LR", "GRA": "GRA"}
 GROUPS = [("4.0-5.5", 4.0, 5.5), ("6.0-6.5", 6.0, 6.5), ("7.0-7.5", 7.0, 7.5), ("8.0-9.0", 8.0, 9.0)]
 QWK_MIN, SMD_MAX = 0.70, 0.15
+# Added 23 Nov 2026, AFTER the Batch 1 and Batch 2 results (not part of the pass mark set before testing): a band
+# group with fewer than this many essays is also marked "too small to judge". The pre-set verdict is still shown.
+MIN_GROUP = 5
 
 
 def group_of(band):
@@ -58,20 +61,28 @@ def run_report(df, run):
              f"pooled SD {sd:.2f}; pass line ±{SMD_MAX}: {'met' if abs(smd) <= SMD_MAX else 'NOT met'})",
              f"- Within half a band: **{(diff.abs() <= 0.5).mean():.0%}** ({(diff.abs() <= 0.5).sum()} of {len(diff)}); "
              f"off by 1.5 bands or more: **{(diff.abs() >= 1.5).sum()}**", "",
-             "| Band group (teacher) | Essays | Teacher mean | Grader mean | SMD | Pass line |", "|---|---|---|---|---|---|"]
+             "| Band group (teacher) | Essays | Teacher mean | Grader mean | Average difference (bands) | SMD | Pass line |",
+             "|---|---|---|---|---|---|---|"]
     groups = d.teacher.map(group_of)
-    all_groups_met = True
+    all_groups_met = big_groups_met = True
+    small = []
     for name in [g[0] for g in GROUPS] + ["below 4.0"]:
         m = groups == name
         if not m.any():
             if name != "below 4.0":
-                lines.append(f"| {name} | 0 | | | | no essays |")
+                lines.append(f"| {name} | 0 | | | | | no essays |")
             continue
         g_smd = (v1[m].mean() - t[m].mean()) / sd
         met = abs(g_smd) <= SMD_MAX
         all_groups_met &= met or name == "below 4.0"
-        lines.append(f"| {name} | {m.sum()} | {t[m].mean():.2f} | {v1[m].mean():.2f} | {g_smd:+.2f} | "
-                     f"{'met' if met else 'NOT met'}{' (outside the pass mark)' if name == 'below 4.0' else ''} |")
+        too_small = m.sum() < MIN_GROUP and name != "below 4.0"
+        big_groups_met &= met or name == "below 4.0" or too_small
+        if too_small:
+            small.append(name)
+        lines.append(f"| {name} | {m.sum()} | {t[m].mean():.2f} | {v1[m].mean():.2f} | {(v1[m] - t[m]).mean():+.2f} | "
+                     f"{g_smd:+.2f} | "
+                     f"{'met' if met else 'NOT met'}{' (outside the pass mark)' if name == 'below 4.0' else ''}"
+                     f"{f'; too small to judge (fewer than {MIN_GROUP} essays; reading added after the results)' if too_small else ''} |")
     lines += ["", "| Criterion | Within 1 band | Teacher mean | Grader mean |", "|---|---|---|---|"]
     for c in CRITERIA:
         v, tc = d[f"run{run}_{c}"], d[f"teacher_{c}"]
@@ -80,8 +91,12 @@ def run_report(df, run):
                      f" of {both.sum()}) | {tc[both].mean():.2f} | {v[both].mean():.2f} |")
     passed = qwk >= QWK_MIN and abs(smd) <= SMD_MAX and all_groups_met
     lines += ["", f"Pass mark (QWK and SMD lines): **{'met' if passed else 'NOT met'}**. "
-                  "Agreement vs the teacher's own consistency: not checked (the teacher's blind re-mark isn't in yet).",
-              ""]
+                  "Agreement vs the teacher's own consistency: not checked (the teacher's blind re-mark isn't in yet)."]
+    if small:
+        passed_big = qwk >= QWK_MIN and abs(smd) <= SMD_MAX and big_groups_met
+        lines.append(f"Leaving out the groups too small to judge ({', '.join(small)}; a reading added after the "
+                     f"results, not part of the pass mark): **{'met' if passed_big else 'NOT met'}**.")
+    lines.append("")
     return lines
 
 

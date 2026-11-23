@@ -29,13 +29,22 @@ import pandas as pd
 from dotenv import load_dotenv
 
 from baseline_scorer import ROOT
-from batch1_compare import GROUPS, TEACHER_CRITERIA, group_of, run_report
+from batch1_compare import GROUPS, MIN_GROUP, TEACHER_CRITERIA, group_of, run_report
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "shared" can be imported
 from shared.model_answer_check import model_answer_check  # noqa: E402
 from shared.scorecard import CRITERIA  # noqa: E402
 
 GROUP_NAMES = [g[0] for g in GROUPS] + ["below 4.0"]
+# The pass mark word for word as committed in 124e838 (docs/writing-batch1.md, "Pass mark")
+PASS_MARK = ("Pass mark, set 20 Nov 2026 before any results were seen. The grader passes if, across all test essays: "
+             "quadratic weighted kappa with the teacher's overall bands is at least 0.70; agreement is no more than "
+             "0.10 below the teacher's own consistency (blind re-mark of about 10 essays, instead of a second marker); "
+             "standardised mean difference is no more than 0.15, overall and within each band group (4.0–5.5, 6.0–6.5, "
+             "7.0–7.5, 8.0–9.0). Based on Williamson, Xi and Breyer (ETS, 2012); the one-teacher substitute and the "
+             "band groups are our adaptations. Share within half a band is reported, not a pass line (reference: 53% "
+             "for guessing the most common band, 80% for v1 on Cambridge). Batch 1 is small, so a borderline result "
+             "goes on to Batch 2 rather than triggering changes.")
 
 
 def with_marks(grades, marks):
@@ -92,11 +101,13 @@ def main():
                      ignore_index=True)
 
     lines = [f"# Batch 2: frozen Writing grader v2 vs the teacher (run {args.stamp})", "",
-             "Pass mark (set 20 Nov 2026, before any results; commit 124e838): QWK at least 0.70 with the teacher's "
-             "overall bands; SMD within ±0.15 overall and in each band group (4.0-5.5, 6.0-6.5, 7.0-7.5, 8.0-9.0), "
-             "groups by the teacher's band, whole-set spread; agreement no more than 0.10 below the teacher's own "
-             "consistency (not checked: the teacher's blind re-mark isn't in yet). Share within half a band is "
-             "reported, not a pass line (references: 53% for guessing the most common band, 80% for v1 on Cambridge).",
+             "Pass mark, exactly as committed in 124e838 (docs/writing-batch1.md, 20 Nov 2026, before any results):", "",
+             f"> {PASS_MARK}", "",
+             "Decided on 20 Nov 2026 after Batch 1 was graded, before its results were seen: the teacher's overall "
+             "band is the \"Teacher overall\" column; band groups are by the teacher's band; every group's difference "
+             "is divided by the whole-set pooled SD. Added on 23 Nov 2026, after the Batch 1 and Batch 2 results: "
+             f"groups with fewer than {MIN_GROUP} essays are also marked \"too small to judge\" (the pre-set verdict "
+             "is still shown). The teacher-consistency line isn't checked: the teacher's blind re-mark isn't in yet.",
              ""]
     lines += section(b2, "Batch 2 (19 essays): the independent test")
     lines += section(both, f"Batch 1 + Batch 2 combined for v2 (38 essays; Batch 1 is the set the v2 fix was designed "

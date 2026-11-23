@@ -64,8 +64,10 @@ were tried and not chosen.
 Batch 2 (19 school essays it had never seen), graded once with this frozen copy against the pass mark in
 [writing-batch1.md](writing-batch1.md) (commit 124e838); details in [writing-batch2.md](writing-batch2.md). Run
 `batch2_v2_20261123-1037`, Claude Code 2.1.322: QWK 0.86 / 0.87; SMD overall +0.06 / +0.08; band groups 4.0–5.5
-+0.25 / +0.25, 6.0–6.5 +0.93 / +0.93 (2 essays), 7.0–7.5 +0.15 / +0.22, 8.0–9.0 −0.50 / −0.50; within half a band
-74% / 79%; same overall band in both runs 84%; no model answer below 7.0. **Pass mark not met** (band groups).
++0.25 / +0.25, 6.0–6.5 +0.93 / +0.93 (2 essays: too small to judge, a reading added after the results),
+7.0–7.5 +0.15 / +0.22, 8.0–9.0 −0.50 / −0.50; within half a band 74% / 79%; same overall band in both runs 84%; no
+model answer below 7.0. **Pass mark not met** (band groups), with or without the 6.0–6.5 group. Release summary:
+[writing-grader-v2-release-summary.md](writing-grader-v2-release-summary.md).
 
 ## Checking it is unchanged
 

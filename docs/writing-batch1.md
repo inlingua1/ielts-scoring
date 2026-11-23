@@ -26,6 +26,8 @@ Williamson, Xi and Breyer (ETS, 2012); the one-teacher substitute and the band g
 within half a band is reported, not a pass line (reference: 53% for guessing the most common band, 80% for v1 on
 Cambridge). Batch 1 is small, so a borderline result goes on to Batch 2 rather than triggering changes.
 
+**Small groups (a reading added on 23 Nov 2026, after the Batch 1 and Batch 2 results; not part of the pass mark above).** A band group with fewer than 5 essays is also marked "too small to judge", next to its pre-set verdict, which still stands. In Batch 1 and Batch 2 this is the 6.0–6.5 group (2 essays each; 4 combined), so every "6.0–6.5 (2)" row in this file is too small to judge. It changes no verdict: the 4.0–5.5 and 8.0–9.0 groups (6 essays each) miss the line in every run with or without it.
+
 How the pass mark is measured (decided 20 Nov 2026, after grading but before any results were seen):
 
 - "The teacher's overall band" is the "Teacher overall" column of teacher_marks.xlsx.
@@ -46,7 +48,7 @@ them with the teacher's marks. Raw results and the per-essay table are in `DATA_
 | QWK, overall band | 0.87 | 0.85 | ≥ 0.70: met |
 | SMD, overall | +0.13 | +0.15 (0.151) | ≤ 0.15: met in run 1, just missed in run 2 |
 | SMD, 4.0–5.5 (6 essays) | +0.54 | +0.61 | not met |
-| SMD, 6.0–6.5 (2 essays) | +0.40 | +0.41 | not met |
+| SMD, 6.0–6.5 (2 essays) | +0.40 | +0.41 | not met; too small to judge (2 essays) |
 | SMD, 7.0–7.5 (5 essays) | +0.00 | +0.08 | met |
 | SMD, 8.0–9.0 (6 essays) | −0.27 | −0.34 | not met |
 | Within half a band | 74% (14 of 19) | 68% (13 of 19) | reported only |
