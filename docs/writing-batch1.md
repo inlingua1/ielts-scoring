@@ -260,3 +260,28 @@ written.
 Note for later: both candidates are less consistent than v1 on the practice set (v1 93%, A2 81%, B 76% same overall
 band in both runs). Part of this may be the newer Claude Code version rather than the prompts; it is worth checking
 before v2 is frozen.
+
+## Consistency check: frozen v1 on the current Claude Code (20–23 Nov 2026)
+
+Before freezing anything, frozen v1 graded the original practice set again (54 essays plus the 9 model answers,
+twice, exactly as before; not the test set, not Batch 2), on Claude Code 2.1.322: the same version as A2 and B. Run
+20261120-1747 (stopped by the usage limit, resumed 23 Nov on the same version). Full report:
+`DATA_DIR/results/practice_20261103-1015_vs_20261105-2033_vs_20261106-0931_vs_20261120-1747_vs_20261120-1635_vs_20261120-1644.md`.
+
+| Run | Prompt | Claude Code | Same overall band in both runs | Within half a band (run 1, 2) | QWK (run 1, 2) | Average difference (run 1, 2) |
+|---|---|---|---|---|---|---|
+| v1, 3 Nov | v1 | 2.1.314 | 93% (50 of 54) | 70%, 72% | 0.70, 0.72 | −0.43, −0.43 |
+| v1, 5 Nov | v1 | 2.1.317 | 87% (47) | 70%, 78% | 0.73, 0.73 | −0.43, −0.39 |
+| v1, 6 Nov | v1 | 2.1.318 | 83% (45) | 70%, 70% | 0.71, 0.71 | −0.38, −0.39 |
+| v1, today | v1 | 2.1.322 | 83% (45) | 69%, 74% | 0.68, 0.72 | −0.43, −0.40 |
+| A2 | v2-candidate-A2 | 2.1.322 | 81% (44) | 70%, 72% | 0.68, 0.68 | −0.40, −0.42 |
+| B | v2-candidate-B | 2.1.322 | 76% (41) | 69%, 70% | 0.66, 0.73 | −0.41, −0.41 |
+
+**The drop in consistency follows the version (or run-to-run chance), not A2's prompt.** v1 itself went from 93% to
+87% to 83% over its runs, and on today's version it is 83%. A2 on the same version is 81%, one essay fewer than v1.
+B is 76%, four essays fewer than v1 on the same version, so part of B's drop may be its added rule. Accuracy is the
+same for all six runs (within half a band 69–78%, QWK 0.66–0.73, average difference −0.38 to −0.43).
+
+Caveat: each figure comes from one run of two gradings, and only one run per version, so version and chance can't
+be fully told apart; the 93% of 3 Nov may have been a good run as much as an older version. Comparisons between
+graders should be made on the same Claude Code version, as A2, B and v1 today are. v2 is not frozen yet.

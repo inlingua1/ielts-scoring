@@ -7,7 +7,7 @@ Per grader (each run file has 2 gradings per essay):
   - QWK, within half a band, average difference (grader - examiner), per run;
   - average difference per band group (examiner's band: 4.0-5.5, 6.0-6.5, 7.0-7.5, 8.0-9.0; below 4.0 apart),
     both runs together;
-  - consistency: same overall band in both runs;
+  - consistency: same overall band in both runs, with the prompt version and Claude Code version of each run;
   - the model answer check (examiner model answers, never in the scorecard; flagged below 7.0).
 Then, for the last two graders given (e.g. A2 then B): every essay at 7.0+ that the last marks lower than the one
 before (mean of its two runs), and the average change for essays at 7.0+.
@@ -85,10 +85,14 @@ def main():
             rows["Off by 1.5 bands or more"].append(str((d.abs() >= 1.5).sum()))
     lines += [f"| {m} | " + " | ".join(v) + " |" for m, v in rows.items()]
     lines.append("")
-    for n in names:
+    for (n, stamp) in graders:
         r = runs[n].loc[cand]
         same = r.run1_overall == r.run2_overall
-        lines.append(f"- Consistency, {n}: same overall band in both runs {same.mean():.0%} ({same.sum()} of {len(cand)}).")
+        settings = pd.read_excel(data / "clean" / f"claude_grading_{stamp}.xlsx", sheet_name="settings")
+        settings = dict(zip(settings.setting, settings.value))
+        lines.append(f"- Consistency, {n}: same overall band in both runs {same.mean():.0%} ({same.sum()} of "
+                     f"{len(cand)}). Prompt {settings.get('prompt_version')}, Claude Code "
+                     f"{str(settings.get('claude_code_version')).replace(' (Claude Code)', '')}, run {stamp}.")
 
     mean = {n: (runs[n].loc[cand, "run1_overall"] + runs[n].loc[cand, "run2_overall"]) / 2 for n in names}
     groups = t.map(group_of)
