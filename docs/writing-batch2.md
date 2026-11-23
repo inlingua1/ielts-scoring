@@ -62,8 +62,8 @@ version). 56 of 56 sessions gave bands (one had unreadable feedback; its bands w
 
 - Same overall band in both runs: 84% (16 of 19).
 - **Pass mark: not met** (band-group SMD in both runs), and still not met with the 6.0–6.5 group left out as too
-  small to judge. The teacher-consistency line isn't checked yet: it needs the teacher's blind re-mark of about 10
-  essays.
+  small to judge. The teacher-consistency line is not evaluated: by the owner's decision there was no blind re-mark,
+  and the teacher's consistency is assumed.
 - The numbers in brackets are the plain average difference in bands (v2 minus teacher). SMD divides it by the
   whole-set spread (pooled SD 1.34 bands).
 - The overall picture is good: QWK 0.86–0.87 and an overall SMD under 0.1. The misses are in the band groups:
@@ -107,8 +107,9 @@ Full tables: `DATA_DIR/results/batch2/batch2_v2_20261123-1037_followup.md`.
   the sheet and both counting methods, so the count is not a data issue. The teacher's note calls the word count
   too low at about 150, which is above the 150-word minimum; v2 says nothing about length. v2 is also higher on
   all four criteria, so length explains at most part of the gap. v2 took marks off for details "the diagram does
-  not show" that both essays on this question include; if the diagram shows them, the chart description is
-  missing them (which would raise v2's mark, not lower it).
+  not show", such as a furnace. The owner checked: the chart description is correct and the diagram doesn't show a
+  furnace; the students inferred it. v2 limited Task Achievement for content not in the visual, as the band
+  descriptors allow, and the teacher didn't. This is a **difference in judgement, not a data error**.
 
 ## What next
 
