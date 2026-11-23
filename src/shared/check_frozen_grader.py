@@ -6,9 +6,12 @@ the system prompts in its prototype_grader_prompt.json.
 --prompt-file checks another copy of the prompt file (e.g. the one built into the app) against the frozen one:
 same file hash, or at least the same system prompt text for each task type.
 
+With no --name, every frozen grader in DATA_DIR/frozen is checked (writing_grader_v1, writing_grader_v2, ...).
+
 Run from the project folder, with (.venv) active:
-    python src/shared/check_frozen_grader.py                                   # checks writing_grader_v1
-    python src/shared/check_frozen_grader.py --prompt-file <path/to/app/prototype_grader_prompt.json>
+    python src/shared/check_frozen_grader.py                                   # checks every frozen grader
+    python src/shared/check_frozen_grader.py --name writing_grader_v2          # checks one
+    python src/shared/check_frozen_grader.py --name writing_grader_v2 --prompt-file <path/to/app/prototype_grader_prompt.json>
 """
 import argparse
 import hashlib
@@ -50,22 +53,29 @@ def check(folder):
 def main():
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--name", default="writing_grader_v1", help="folder in DATA_DIR/frozen (default writing_grader_v1)")
-    ap.add_argument("--prompt-file", type=Path, help="another copy of the prompt file to compare with the frozen one")
+    ap.add_argument("--name", help="one folder in DATA_DIR/frozen, e.g. writing_grader_v2 (default: every frozen grader)")
+    ap.add_argument("--prompt-file", type=Path, help="another copy of the prompt file to compare with the frozen one "
+                                                     "(needs --name)")
     args = ap.parse_args()
+    if args.prompt_file and not args.name:
+        ap.error("--prompt-file needs --name, the frozen grader to compare it with")
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
-    folder = data / "frozen" / args.name
-    if not (folder / "manifest.json").exists():
-        sys.exit(f"No manifest.json in {folder}")
-
-    version = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["version"]
-    problems = check(folder)
-    print(f"{version} ({folder}): " + ("unchanged" if not problems else "CHANGED"))
-    for p in problems:
-        print(f"  {p}")
+    names = [args.name] if args.name else sorted(p.name for p in (data / "frozen").iterdir()
+                                                 if (p / "manifest.json").exists())
+    problems = []
+    for name in names:
+        folder = data / "frozen" / name
+        if not (folder / "manifest.json").exists():
+            sys.exit(f"No manifest.json in {folder}")
+        version = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["version"]
+        found = check(folder)
+        problems += found
+        print(f"{version} ({folder}): " + ("unchanged" if not found else "CHANGED"))
+        for p in found:
+            print(f"  {p}")
 
     if args.prompt_file:
-        frozen = folder / "prototype_grader_prompt.json"
+        frozen = data / "frozen" / args.name / "prototype_grader_prompt.json"
         if sha256(args.prompt_file) == sha256(frozen):
             print(f"{args.prompt_file}: identical to {version}")
         elif prompt_hashes(args.prompt_file) == prompt_hashes(frozen):
