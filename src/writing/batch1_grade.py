@@ -20,11 +20,20 @@ Reads DATA_DIR/student_essays/ and writes to DATA_DIR/results/batch1/ (never int
     batch1_<stamp>.xlsx             one row per essay (bands, overall, feedback per run), when all are done
 With --prompt-file the stamp starts with the candidate's name, e.g. batch1_v2-candidate-A_20261120-1600.xlsx.
 
+Batch 2 (the independent test of a frozen grader) uses the same code with:
+    --batch 2                       Batch 2's essays; results in DATA_DIR/results/batch2/, files batch2_<stamp>
+    --frozen writing_grader_v2      grade with that frozen copy (checked first, with v1)
+    --model-answers                 also grade the 9 train + tune examiner model answers (CLAUDE.md: model answer
+                                    check; never in the scorecard), with their question and visual notes as in
+                                    claude_cli_grader.py
+    --claude-code 2.1.322           stop before any session if Claude Code is another version
+
 Run from the project folder, with (.venv) active:
     python src/writing/batch1_grade.py --dry-run           # reads the files, prints the plan: no sessions
     python src/writing/batch1_grade.py                     # both runs
     python src/writing/batch1_grade.py --resume <stamp>    # carry on after a stop (usage limit)
     python src/writing/batch1_grade.py --prompt-file prototype_grader_prompt_v2-candidate-A.json
+    python src/writing/batch1_grade.py --batch 2 --frozen writing_grader_v2 --model-answers --claude-code 2.1.322
 """
 import argparse
 import hashlib
@@ -49,8 +58,13 @@ from shared.check_frozen_grader import check  # noqa: E402
 from shared.scorecard import CRITERIA, task_band  # noqa: E402
 
 FROZEN = "writing_grader_v1"
-ESSAY_IDS = ["T1-1A", "T1-1B", "T1-2A", "T1-2B", "T1-5A", "T1-5B", "T1-8A", "T1-8B", "T1-8C",
-             "T2-2A", "T2-2B", "T2-6A", "T2-6B", "T2-6C", "T2-7A", "T2-7B", "T2-8A", "T2-8B", "T2-8C"]
+BATCHES = {
+    1: ["T1-1A", "T1-1B", "T1-2A", "T1-2B", "T1-5A", "T1-5B", "T1-8A", "T1-8B", "T1-8C",
+        "T2-2A", "T2-2B", "T2-6A", "T2-6B", "T2-6C", "T2-7A", "T2-7B", "T2-8A", "T2-8B", "T2-8C"],
+    2: ["T1-3A", "T1-3B", "T1-3C", "T1-4A", "T1-4B", "T1-6A", "T1-6B", "T1-6C", "T1-7A", "T1-7B",
+        "T2-1A", "T2-1B", "T2-3A", "T2-3B", "T2-3C", "T2-4A", "T2-4B", "T2-5A", "T2-5B"],
+}
+ESSAY_IDS = BATCHES[1]
 ID = re.compile(r"^(T[12])-(\d+)[A-Z]$")  # T1-8C: Task 1, question 8, student C -> question T1-Q1.8
 WORKERS = 2  # as in v1's validation runs
 
@@ -62,9 +76,9 @@ def read_text(path):
     return re.sub(r"\n{3,}", "\n\n", path.read_text(encoding="utf-8-sig").strip())
 
 
-def load_batch(folder):
+def load_batch(folder, essay_ids=ESSAY_IDS):
     rows = []
-    for essay_id in ESSAY_IDS:
+    for essay_id in essay_ids:
         task, number = ID.match(essay_id).groups()
         question_id = f"{task}-Q{task[1]}.{number}"
         essay = read_text(folder / "essays" / f"{essay_id}.txt")
@@ -74,15 +88,24 @@ def load_batch(folder):
                      "task1_visual_notes": (read_text(folder / "questions" / f"{question_id}_chart_facts.txt")
                                             if task == "T1" else ""),
                      "word_count": len(re.findall(r"[A-Za-z0-9'’-]+", essay)),  # v1's method
-                     "essay_text": essay})
+                     "essay_text": essay, "script_type": "CANDIDATE"})
     return pd.DataFrame(rows)
+
+
+def model_answers(data):
+    """The train + tune examiner model answers, exactly as claude_cli_grader.py grades them (test set dropped first)."""
+    df = pd.read_excel(data / "clean" / "essays_cambridge.xlsx")
+    df = df[df.question_id.map(v1.split_of).isin(["train", "tune"]) & (df.script_type == "MODEL_ANSWER")
+            & df.task_type.isin(v1.TASK_TYPES)].copy()
+    df["task1_visual_notes"] = df.task1_visual_notes.fillna("")
+    return df[["essay_id", "question_id", "script_type"] + v1.INPUT_FIELDS].sort_values("essay_id")
 
 
 def write_spreadsheet(path, graded, sessions, settings):
     rows = []
     for r in graded.itertuples():
-        row = {"essay_id": r.essay_id, "question_id": r.question_id, "task_type": r.task_type,
-               "word_count_v1": r.word_count}
+        row = {"essay_id": r.essay_id, "question_id": r.question_id, "script_type": r.script_type,
+               "task_type": r.task_type, "word_count_v1": r.word_count}
         for run in range(1, v1.RUNS + 1):
             s = sessions[(r.essay_id, run)]
             for c in CRITERIA:
@@ -106,14 +129,22 @@ def main():
     ap.add_argument("--resume", metavar="STAMP", help="carry on an earlier run, e.g. 20261120-1430")
     ap.add_argument("--prompt-file", help="a v2 candidate in DATA_DIR/clean, e.g. "
                                           "prototype_grader_prompt_v2-candidate-A.json (default: frozen v1)")
+    ap.add_argument("--batch", type=int, choices=sorted(BATCHES), default=1, help="which batch (default 1)")
+    ap.add_argument("--frozen", default=FROZEN, help=f"the frozen grader to use (default {FROZEN})")
+    ap.add_argument("--model-answers", action="store_true", help="also grade the 9 train + tune model answers")
+    ap.add_argument("--claude-code", metavar="VERSION", help="stop if Claude Code is not this version, e.g. 2.1.322")
     args = ap.parse_args()
+    if args.prompt_file and args.frozen != FROZEN:
+        ap.error("--prompt-file builds on v1; use it without --frozen")
     data = Path(os.getenv("DATA_DIR") or sys.exit("DATA_DIR is not set in .env"))
-    frozen = data / "frozen" / FROZEN
-    problems = check(frozen)
-    if problems:
-        sys.exit(f"{FROZEN} has changed, so this is not v1. Stopped:\n  " + "\n  ".join(problems))
+    for name in sorted({FROZEN, args.frozen}):
+        problems = check(data / "frozen" / name)
+        if problems:
+            sys.exit(f"{name} has changed. Stopped:\n  " + "\n  ".join(problems))
+    frozen_name = args.frozen
+    frozen = data / "frozen" / frozen_name
     proto = json.loads((frozen / "prototype_grader_prompt.json").read_text(encoding="utf-8"))
-    prompt_file = f"frozen/{FROZEN}/prototype_grader_prompt.json"
+    prompt_file = f"frozen/{frozen_name}/prototype_grader_prompt.json"
     if args.prompt_file:
         v1_proto, prompt_file = proto, f"clean/{args.prompt_file}"
         proto = json.loads((data / prompt_file).read_text(encoding="utf-8"))
@@ -126,17 +157,23 @@ def main():
     prompts, templates = proto["system_prompts"], proto["user_message_templates"]
     sha = {t: hashlib.sha256(s.encode()).hexdigest()[:12] for t, s in prompts.items()}
 
-    graded = load_batch(data / "student_essays")
+    essay_ids = BATCHES[args.batch]
+    graded = load_batch(data / "student_essays", essay_ids)
+    if args.model_answers:
+        graded = pd.concat([graded, model_answers(data)], ignore_index=True)
     claude = v1.find_claude()
     version = subprocess.run([claude, "--version"], capture_output=True, text=True).stdout.strip()
-    print(f"{FROZEN}: unchanged. Grading with {proto['version']} ({prompt_file}).")
+    if args.claude_code and version.split()[0] != args.claude_code:
+        sys.exit(f"Claude Code is {version}, not {args.claude_code}: stopped before any session.")
+    print(f"{frozen_name}: unchanged. Batch {args.batch}. Grading with {proto['version']} ({prompt_file}).")
     print(f"Model {v1.MODEL}, effort {v1.EFFORT}, prompt hashes {sha}")
     print(f"Claude Code {version}: {claude}")
-    print(f"Essays: {len(graded)} ({(graded.task_type == 'T1_ACADEMIC').sum()} Task 1, "
-          f"{(graded.task_type == 'T2').sum()} Task 2); sessions: {len(graded)} x {v1.RUNS} runs = "
-          f"{len(graded) * v1.RUNS}, {WORKERS} at a time")
+    cand = graded.script_type == "CANDIDATE"
+    print(f"Essays: {cand.sum()} ({(graded.task_type[cand] == 'T1_ACADEMIC').sum()} Task 1, "
+          f"{(graded.task_type[cand] == 'T2').sum()} Task 2), model answers: {(~cand).sum()}; sessions: "
+          f"{len(graded)} x {v1.RUNS} runs = {len(graded) * v1.RUNS}, {WORKERS} at a time")
     for r in graded.itertuples():
-        print(f"  {r.essay_id:6} {r.question_id:8} {r.word_count:4} words (v1 count)"
+        print(f"  {r.essay_id:20} {r.question_id:20} {r.word_count:4} words (v1 count)"
               + (f", chart {len(r.task1_visual_notes)} characters" if r.task1_visual_notes else ""))
     if args.dry_run:
         print("\nExample message (first essay), as sent after the instructions:\n")
@@ -144,10 +181,12 @@ def main():
         print("\nDry run: no sessions started.")
         return
 
-    out_dir = data / "results" / "batch1"
+    out_dir = data / "results" / f"batch{args.batch}"
     out_dir.mkdir(parents=True, exist_ok=True)
-    stamp = args.resume or ((f"{proto['version']}_" if args.prompt_file else "") + datetime.now().strftime("%Y%m%d-%H%M"))
-    log_path = out_dir / f"batch1_{stamp}_sessions.jsonl"
+    stamp = args.resume or ((f"{proto['version']}_" if args.prompt_file else "")
+                            + (f"{frozen_name.replace('writing_grader_', '')}_" if frozen_name != FROZEN else "")
+                            + datetime.now().strftime("%Y%m%d-%H%M"))
+    log_path = out_dir / f"batch{args.batch}_{stamp}_sessions.jsonl"
     sessions = {}
     if args.resume:
         for line in log_path.read_text(encoding="utf-8").splitlines():
@@ -161,10 +200,12 @@ def main():
         print(f"Resuming {stamp}: {len(sessions)} sessions already done")
     else:
         settings = {"date": datetime.now().isoformat(timespec="seconds"),
-                    "grader": proto["version"] if args.prompt_file else FROZEN, "model": v1.MODEL,
+                    "grader": proto["version"] if args.prompt_file else frozen_name, "batch": args.batch,
+                    "model": v1.MODEL,
                     "effort": v1.EFFORT, "claude_code_version": version, "prompt_version": proto["version"],
                     "prompt_sha256": sha, "prompt_file": prompt_file,
-                    "message_format": True, "runs": v1.RUNS, "essays": ESSAY_IDS,
+                    "message_format": True, "runs": v1.RUNS, "essays": essay_ids,
+                    "model_answers": sorted(graded.essay_id[~cand]),
                     "data": "student_essays/essays + questions (Task 1 chart: <question id>_chart_facts.txt)",
                     "word_count": "v1's method: words and numbers matched by [A-Za-z0-9'’-]+",
                     "task_band_rule": "mean of 4 criteria, rounded to nearest half band (.25 up, .75 up)",
@@ -192,7 +233,7 @@ def main():
                 f.write(json.dumps(s, ensure_ascii=False) + "\n")
             shown = (" ".join(f"{c}={s['bands'][c]}" for c in CRITERIA) + f" -> {task_band(s['bands'])}"
                      if s["bands"] else f"FAILED: {s['problem']}") + (f"  (warning: {s['warning']})" if s["warning"] else "")
-            print(f"  [{len(sessions)}/{len(graded) * v1.RUNS}] run {run} {r.essay_id:<6} {shown}  ({s['seconds']} s)",
+            print(f"  [{len(sessions)}/{len(graded) * v1.RUNS}] run {run} {r.essay_id:<20} {shown}  ({s['seconds']} s)",
                   flush=True)
 
     for run in range(1, v1.RUNS + 1):  # all of run 1 first, then run 2
@@ -203,10 +244,14 @@ def main():
         if stop.is_set():
             sys.exit(f"\nStopped. Finished sessions are saved. Carry on later with: "
                      f"python src/writing/batch1_grade.py --resume {stamp}"
-                     + (f" --prompt-file {args.prompt_file}" if args.prompt_file else ""))
+                     + (f" --prompt-file {args.prompt_file}" if args.prompt_file else "")
+                     + (f" --batch {args.batch}" if args.batch != 1 else "")
+                     + (f" --frozen {frozen_name}" if frozen_name != FROZEN else "")
+                     + (" --model-answers" if args.model_answers else "")
+                     + (f" --claude-code {args.claude_code}" if args.claude_code else ""))
 
     done = list(sessions.values())
-    out = out_dir / f"batch1_{stamp}.xlsx"
+    out = out_dir / f"batch{args.batch}_{stamp}.xlsx"
     write_spreadsheet(out, graded, sessions, settings)
     print(f"\nAll {len(done)} sessions done: {sum(s['status'] == 'ok' for s in done)} ok, "
           f"{sum(s['status'] == 'failed' for s in done)} failed, {sum(bool(s['warning']) for s in done)} warnings "
